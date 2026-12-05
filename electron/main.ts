@@ -1,0 +1,315 @@
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, Notification, protocol } from 'electron'
+import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
+import type { ApiMethod, ApiResponse, AppError, Settings } from '../shared/types'
+import { createHandlers, type Context } from './api'
+import { periodicBackup } from './backup'
+import { evaluateJs, intercept, setupSourceSession, sourceSession } from './browser'
+import { Database } from './db'
+import { Downloads } from './downloads'
+import { Engine, EngineError } from './engine'
+import { IMAGE_SCHEME, loadImage, registerImageProtocol, trimCache } from './images'
+import { cacheRoot, userDirs } from './paths'
+import { Sources } from './sources'
+import { Tracker } from './tracker'
+
+const root = path.join(__dirname, '..')
+const devUrl = process.env.KOTATSU_DEV_URL
+
+if (process.env.KOTATSU_DATA_DIR) app.setPath('userData', process.env.KOTATSU_DATA_DIR)
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  IMAGE_SCHEME,
+])
+
+const MIME: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json',
+  '.txt': 'text/plain; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+}
+
+const CSP =
+  "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
+  "img-src 'self' kimg: data: blob:; connect-src 'self' kimg:; object-src 'none'; base-uri 'self'; form-action 'none'"
+
+function serveInterface(): void {
+  const out = path.join(root, 'out')
+  protocol.handle('app', async (request) => {
+    let file = path.join(out, decodeURIComponent(new URL(request.url).pathname))
+    if (file !== out && !file.startsWith(out + path.sep)) return new Response('', { status: 403 })
+    if (!path.extname(file)) file = path.join(file, 'index.html')
+    try {
+      return new Response(new Uint8Array(await readFile(file)), {
+        headers: { 'content-type': MIME[path.extname(file)] ?? 'application/octet-stream', 'content-security-policy': CSP },
+      })
+    } catch {
+      return new Response('', { status: 404 })
+    }
+  })
+}
+
+let window: BrowserWindow | null = null
+
+function main(): void {
+  const dataDir = app.getPath('userData')
+  const dirs = userDirs(app.getPath('documents'))
+  // Un profil d'essai garde son cache avec lui
+  const cacheDir = process.env.KOTATSU_DATA_DIR
+    ? path.join(dataDir, 'cache')
+    : cacheRoot(app.getName(), process.platform, process.env, app.getPath('home'))
+  // Ancien emplacement du cache, à l'intérieur du profil
+  rmSync(path.join(dataDir, 'image-cache'), { recursive: true, force: true })
+  mkdirSync(path.join(dataDir, 'engine'), { recursive: true })
+  mkdirSync(cacheDir, { recursive: true })
+
+  // Le User-Agent d'un Chrome ordinaire : certains sites refusent celui qui mentionne Electron
+  const userAgent = app.userAgentFallback.replace(/ (?!Chrome\/|Safari\/|AppleWebKit\/)[\w.-]+\/[\w.-]+(?= |$)/g, '')
+  setupSourceSession(userAgent)
+
+  const db = new Database(path.join(dataDir, 'library.db'))
+  const settings = (): Settings => db.settings()
+  if (!settings().downloadDir) db.updateSettings({ downloadDir: dirs.downloads })
+  if (!settings().periodicBackupDir) db.updateSettings({ periodicBackupDir: dirs.backups })
+
+  const lock = { locked: !!db.value('password', '') }
+
+  const emit = (event: string, payload?: unknown) => {
+    if (window && !window.isDestroyed()) window.webContents.send('event', event, payload)
+  }
+
+  const networkSettings = () => {
+    const s = settings()
+    return {
+      proxy: {
+        type: s.proxyType,
+        address: s.proxyAddress,
+        port: s.proxyPort,
+        username: s.proxyUsername,
+        password: s.proxyPassword,
+      },
+      doh: s.doh,
+      ignoreSslErrors: s.ignoreSslErrors,
+      autoMirror: s.autoMirror,
+    }
+  }
+
+  const bundled = path.join(process.resourcesPath, 'jre')
+  const engine = new Engine({
+    libDir: app.isPackaged
+      ? path.join(process.resourcesPath, 'engine')
+      : path.join(root, 'engine/build/install/engine/lib'),
+    javaHome: app.isPackaged && existsSync(bundled) ? bundled : process.env.JAVA_HOME,
+    init: {
+      dataDir: path.join(dataDir, 'engine'),
+      cacheDir,
+      userAgent,
+      locales: app.getPreferredSystemLanguages(),
+    },
+    network: networkSettings,
+    onHostCall: async (method, params) => {
+      if (method === 'evaluateJs') return evaluateJs(params)
+      if (method === 'intercept') return intercept(params)
+      throw new Error(`Appel inconnu : ${method}`)
+    },
+  })
+
+  /** Seuls les fichiers de la bibliothèque peuvent être lus à travers kimg://. */
+  const allowedPath = (file: string): boolean => {
+    const within = (base: string) => file === base || file.startsWith(base.replace(/[/\\]+$/, '') + path.sep)
+    const s = settings()
+    if ([s.downloadDir, ...s.localDirs].filter(Boolean).some(within)) return true
+    if (db.all<{ path: string }>('SELECT path FROM downloads').some((r) => within(r.path))) return true
+    return db.value<string[]>('localManga', []).some((id) => {
+      const manga = db.manga(id)
+      return !!manga && within(manga.url)
+    })
+  }
+
+  const applyProxy = async () => {
+    const s = settings()
+    const direct = s.proxyType === 'none' || !s.proxyAddress
+    await sourceSession().setProxy(
+      direct
+        ? { mode: 'system' }
+        : { proxyRules: `${s.proxyType === 'socks' ? 'socks5' : 'http'}://${s.proxyAddress}:${s.proxyPort}` },
+    )
+  }
+
+  const applyWindowSettings = () => {
+    const s = settings()
+    nativeTheme.themeSource = s.theme
+    window?.setContentProtection(s.contentProtection)
+  }
+
+  const applySettings = async (patch: Partial<Settings>): Promise<Settings> => {
+    const next = db.updateSettings(patch)
+    applyWindowSettings()
+    await applyProxy()
+    await engine.call('setNetwork', networkSettings())
+    return next
+  }
+
+  const sources = new Sources(db, () => engine, settings)
+
+  const downloads = new Downloads({
+    db,
+    settings,
+    pages: (manga, chapter) => sources.pages(manga, chapter),
+    image: (src) => loadImage(src, engine, allowedPath),
+    changed: () => emit('downloads'),
+  })
+
+  const tracker = new Tracker({
+    db,
+    settings,
+    sources,
+    engine: () => engine,
+    progress: (label, done, total) => emit('progress', { label, done, total }),
+    onNew: (manga, count, chapterIds) => {
+      const s = settings()
+      if (s.trackerAutoDownload) downloads.add(manga.id, chapterIds)
+      const hidden = manga.contentRating === 'ADULT' && s.incognitoNsfw
+      if (s.trackerNotifications && !hidden && Notification.isSupported()) {
+        const notification = new Notification({
+          title: manga.title,
+          body: count === 1 ? '1 nouveau chapitre' : `${count} nouveaux chapitres`,
+        })
+        notification.on('click', () => {
+          window?.show()
+          emit('navigate', `/manga/?id=${manga.id}`)
+        })
+        notification.show()
+      }
+    },
+  })
+
+  const context: Context = {
+    db,
+    engine: () => engine,
+    sources,
+    downloads,
+    tracker,
+    window: () => window,
+    settings,
+    applySettings,
+    allowedPath,
+    userAgent,
+    cacheDir,
+    backupDir: dirs.backups,
+    emit,
+    lock,
+  }
+  const handlers = createHandlers(context)
+  const openWhenLocked = new Set<ApiMethod>(['app.locked', 'app.unlock', 'settings.get'])
+
+  ipcMain.handle('api', async (event, method: ApiMethod, args: unknown[]): Promise<ApiResponse<unknown>> => {
+    try {
+      if (event.sender !== window?.webContents) throw new Error('Appel refusé')
+      if (!Object.hasOwn(handlers, method)) throw new Error(`Méthode inconnue : ${method}`)
+      if (lock.locked && !openWhenLocked.has(method)) throw new Error('Application verrouillée')
+      const handler = handlers[method] as (...a: unknown[]) => unknown
+      return { ok: true, value: await handler(...args) }
+    } catch (error) {
+      const info: AppError =
+        error instanceof EngineError ? error.info : { type: 'error', message: (error as Error).message }
+      if (info.type === 'error') console.error(method, error)
+      return { ok: false, error: info }
+    }
+  })
+
+  serveInterface()
+  registerImageProtocol(() => engine, allowedPath, path.join(cacheDir, 'thumbs'))
+
+  const createWindow = () => {
+    const bounds = db.value('window', { width: 1280, height: 840 })
+    window = new BrowserWindow({
+      ...bounds,
+      minWidth: 640,
+      minHeight: 480,
+      icon: path.join(root, 'out', 'icon.png'),
+      backgroundColor: nativeTheme.shouldUseDarkColors ? '#0c0c10' : '#f3f3f6',
+      autoHideMenuBar: true,
+      webPreferences: {
+        preload: path.join(__dirname, 'preload.js'),
+        contextIsolation: true,
+        sandbox: true,
+        nodeIntegration: false,
+      },
+    })
+    applyWindowSettings()
+    // L'interface ne quitte jamais son origine ; les liens externes passent par app.openExternal
+    window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    window.webContents.on('will-navigate', (event, url) => {
+      if (!url.startsWith(devUrl ?? 'app://ui/')) event.preventDefault()
+    })
+    window.on('enter-full-screen', () => emit('fullscreen', true))
+    window.on('leave-full-screen', () => emit('fullscreen', false))
+    let confirmed = false
+    window.on('close', (event) => {
+      if (settings().confirmExit && !confirmed) {
+        const choice = dialog.showMessageBoxSync(window!, {
+          type: 'question',
+          message: 'Quitter Kotatsu ?',
+          buttons: ['Quitter', 'Annuler'],
+          cancelId: 1,
+        })
+        if (choice === 1) return event.preventDefault()
+        confirmed = true
+      }
+      if (!window!.isFullScreen()) db.setValue('window', window!.getNormalBounds())
+    })
+    window.on('closed', () => (window = null))
+    void window.loadURL(devUrl ?? 'app://ui/')
+  }
+
+  Menu.setApplicationMenu(null)
+  createWindow()
+
+  app.on('second-instance', () => {
+    if (window?.isMinimized()) window.restore()
+    window?.focus()
+  })
+  app.on('activate', () => window ?? createWindow())
+  app.on('window-all-closed', () => app.quit())
+  app.on('will-quit', () => {
+    engine.stop()
+    db.close()
+  })
+
+  const background = async () => {
+    try {
+      if (tracker.due()) {
+        await tracker.check()
+        emit('updates')
+      }
+      await periodicBackup(db)
+    } catch (error) {
+      console.error('Tâche de fond :', error)
+    }
+  }
+
+  void applyProxy()
+  engine
+    .start()
+    .then(() => downloads.pump())
+    .catch((error) => console.error(error.message))
+  setTimeout(background, 30_000)
+  setInterval(background, 10 * 60_000)
+  void trimCache(path.join(cacheDir, 'pages'), 500 * 1024 * 1024)
+  void trimCache(path.join(cacheDir, 'covers'), 150 * 1024 * 1024)
+  void trimCache(path.join(cacheDir, 'thumbs'), 200 * 1024 * 1024)
+}
+
+if (app.requestSingleInstanceLock()) {
+  app.whenReady().then(main)
+} else {
+  app.quit()
+}

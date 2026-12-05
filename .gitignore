@@ -1,0 +1,11 @@
+node_modules/
+.next/
+out/
+dist-electron/
+release/
+build/jre/
+engine/build/
+engine/.gradle/
+engine/.kotlin/
+*.tsbuildinfo
+next-env.d.ts

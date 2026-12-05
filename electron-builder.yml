@@ -1,0 +1,20 @@
+appId: org.kotatsu.desktop
+productName: Kotatsu Desktop
+directories:
+  output: release
+files:
+  - dist-electron/**
+  - out/**
+  - package.json
+extraResources:
+  - from: engine/build/install/engine/lib
+    to: engine
+  - from: build/jre
+    to: jre
+linux:
+  target: [AppImage]
+  category: Graphics
+win:
+  target: [nsis]
+mac:
+  target: [dmg]

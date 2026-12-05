@@ -1,0 +1,41 @@
+{
+  "name": "kotatsu-desktop",
+  "productName": "Kotatsu Desktop",
+  "version": "0.1.0",
+  "description": "Lecteur de mangas pour Windows et Linux, version de bureau de Kotatsu-Redo",
+  "keywords": ["manga", "manga-reader", "comic-reader", "cbz", "cbr", "webtoon", "kotatsu", "desktop", "electron"],
+  "license": "GPL-3.0-or-later",
+  "private": true,
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "engine": "node scripts/engine.mjs",
+    "dev": "node scripts/dev.mjs",
+    "build:web": "next build",
+    "build:electron": "node scripts/electron.mjs",
+    "build": "npm run engine && npm run build:web && npm run build:electron",
+    "start": "electron .",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts",
+    "dist": "npm run build && node scripts/jre.mjs && electron-builder"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.0",
+    "next": "^16.5.0",
+    "node-stream-zip": "^1.17.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "yazl": "^3.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^24.19.4",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/yazl": "^3.3.1",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3"
+  }
+}

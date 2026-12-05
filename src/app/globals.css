@@ -1,0 +1,222 @@
+@import 'tailwindcss';
+
+/*
+ * Identité : neutres légèrement froids, un seul accent violet (celui de l'icône), grands rayons, de l'air.
+ * Le thème suit prefers-color-scheme, qu'Electron force selon le réglage choisi.
+ */
+:root {
+  --accent: #6d5cf0;
+  --frame: #eeeef3;
+  --surface: #ffffff;
+  --raised: #ffffff;
+  --soft: #f3f3f7;
+  --softer: #e8e8ef;
+  --ink: #16161d;
+  --muted: #6c6c7a;
+  --line: #e7e7ee;
+  --shadow: 0 1px 2px rgb(22 22 40 / 0.05), 0 10px 30px rgb(22 22 40 / 0.09);
+  --panel: 0 0 0 1px rgb(22 22 40 / 0.04), 0 1px 3px rgb(22 22 40 / 0.05);
+  --thumb: rgb(22 22 40 / 0.28);
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --frame: #0b0b0f;
+    --surface: #131318;
+    --raised: #1b1b22;
+    --soft: #1b1b22;
+    --softer: #26262f;
+    --ink: #ececf2;
+    --muted: #9393a0;
+    --line: #25252d;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 14px 36px rgb(0 0 0 / 0.42);
+    --panel: 0 0 0 1px rgb(255 255 255 / 0.045);
+    --thumb: rgb(255 255 255 / 0.25);
+  }
+
+  :root[data-amoled='true'] {
+    --frame: #000000;
+    --surface: #000000;
+    --raised: #111116;
+    --soft: #111116;
+    --softer: #1c1c22;
+    --line: #1c1c22;
+  }
+}
+
+@theme inline {
+  --color-accent: var(--accent);
+  --color-frame: var(--frame);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-soft: var(--soft);
+  --color-softer: var(--softer);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --shadow-float: var(--shadow);
+  --shadow-panel: var(--panel);
+  --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  background: var(--frame);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+input,
+textarea,
+.selectable {
+  user-select: text;
+}
+
+button,
+[role='button'],
+summary,
+label.clickable {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+img {
+  /* Réduction des images avec le meilleur filtre disponible */
+  image-rendering: auto;
+}
+
+/*
+ * Barres de défilement presque invisibles : fines, sans rail, elles n'apparaissent que pendant
+ * un défilement (attribut posé par l'interface) ou au survol de la barre elle-même.
+ */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+  background: transparent;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+  background-color: transparent;
+}
+
+[data-scrolling]::-webkit-scrollbar-thumb,
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--thumb);
+}
+
+::-webkit-scrollbar-thumb:active {
+  background-color: color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Liste qui défile en s'estompant à ses bords, plutôt qu'avec une barre */
+.fade-edges {
+  mask-image: linear-gradient(to bottom, transparent, #000 18px, #000 calc(100% - 18px), transparent);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+@keyframes slide-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+
+@keyframes slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+.animate-rise {
+  animation: rise 0.22s ease-out;
+}
+
+.animate-fade {
+  animation: fade 0.18s ease-out;
+}
+
+.animate-pop {
+  animation: pop 0.14s ease-out;
+}
+
+.animate-left {
+  animation: slide-in-left 0.2s ease-out;
+}
+
+.animate-right {
+  animation: slide-in-right 0.2s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* Changement de page : la nouvelle arrive du côté vers lequel on avance */
+@keyframes slide-x {
+  from {
+    opacity: 0.3;
+    translate: var(--from) 0;
+  }
+}
+
+@keyframes slide-y {
+  from {
+    opacity: 0.3;
+    translate: 0 var(--from);
+  }
+}

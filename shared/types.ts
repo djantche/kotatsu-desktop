@@ -1,0 +1,568 @@
+// Contrat entre le processus principal d'Electron et l'interface.
+// Les identifiants 64 bits des parsers sont des chaînes : un number JavaScript les arrondirait.
+
+export interface Tag {
+  title: string
+  key: string
+}
+
+export interface Chapter {
+  id: string
+  title: string | null
+  number: number
+  volume: number
+  url: string
+  scanlator: string | null
+  uploadDate: number
+  branch: string | null
+}
+
+export interface Manga {
+  id: string
+  title: string
+  altTitles: string[]
+  url: string
+  publicUrl: string
+  /** 0..1, ou -1 si inconnue */
+  rating: number
+  contentRating: 'SAFE' | 'SUGGESTIVE' | 'ADULT' | null
+  coverUrl: string | null
+  largeCoverUrl: string | null
+  tags: Tag[]
+  state: string | null
+  authors: string[]
+  description: string | null
+  source: string
+  chapters?: Chapter[]
+}
+
+/** Un manga tel qu'affiché dans une liste, avec l'état de la bibliothèque. */
+export interface MangaItem extends Manga {
+  /** 0..1, ou -1 si jamais lu */
+  percent: number
+  favourite: boolean
+  newChapters: number
+  /** Manga local dont les fichiers ont disparu */
+  missing?: boolean
+}
+
+export interface Source {
+  name: string
+  title: string
+  locale: string
+  contentType: string
+  isBroken: boolean
+  pinned: boolean
+  enabled: boolean
+  usedAt: number
+}
+
+export interface ConfigItem {
+  key: string
+  type: 'domain' | 'string' | 'boolean' | 'select'
+  value: string | boolean
+  options?: string[] | { value: string; label: string }[]
+}
+
+export interface SourceInfo {
+  sortOrders: string[]
+  capabilities: {
+    multipleTags: boolean
+    tagsExclusion: boolean
+    search: boolean
+    searchWithFilters: boolean
+    year: boolean
+    yearRange: boolean
+    originalLocale: boolean
+    author: boolean
+  }
+  domain: string
+  authUrl: string | null
+  config: ConfigItem[]
+}
+
+export interface FilterOptions {
+  tags: Tag[]
+  states: string[]
+  contentRating: string[]
+  types: string[]
+  demographics: string[]
+  locales: string[]
+}
+
+export interface MangaFilter {
+  query?: string
+  tags?: Tag[]
+  tagsExclude?: Tag[]
+  states?: string[]
+  contentRating?: string[]
+  types?: string[]
+  demographics?: string[]
+  locale?: string
+  originalLocale?: string
+  year?: number
+  author?: string
+}
+
+export interface AuthState {
+  supported: boolean
+  authorized?: boolean
+  username?: string | null
+  authUrl?: string
+}
+
+export interface History {
+  mangaId: string
+  chapterId: string
+  page: number
+  scroll: number
+  percent: number
+  chapters: number
+  createdAt: number
+  updatedAt: number
+}
+
+export interface HistoryItem {
+  manga: MangaItem
+  history: History
+}
+
+export interface Category {
+  id: number
+  title: string
+  sortKey: number
+  createdAt: number
+  track: boolean
+  count: number
+}
+
+export interface Bookmark {
+  mangaId: string
+  chapterId: string
+  pageId: string
+  page: number
+  scroll: number
+  imageUrl: string
+  createdAt: number
+  percent: number
+}
+
+export interface BookmarkGroup {
+  manga: MangaItem
+  bookmarks: (Bookmark & { src: string })[]
+}
+
+export interface MangaPrefs {
+  readerMode?: ReaderMode
+  branch?: string | null
+  colorFilter?: ColorFilter | null
+}
+
+export interface Details {
+  manga: Manga
+  history: History | null
+  categories: number[]
+  bookmarks: (Bookmark & { src: string })[]
+  downloaded: string[]
+  newChapters: number
+  prefs: MangaPrefs
+  readingMs: number
+  /** Vrai si la source n'a pas répondu et que les données viennent du cache. */
+  offline: string | null
+}
+
+export interface ReaderPage {
+  id: string
+  url: string
+  src: string
+}
+
+export type DownloadStatus = 'queued' | 'running' | 'paused' | 'done' | 'error'
+
+export interface DownloadJob {
+  id: number
+  mangaId: string
+  title: string
+  cover: string | null
+  source: string
+  total: number
+  done: number
+  /** Progression du chapitre en cours, 0..1 */
+  current: number
+  status: DownloadStatus
+  error: string | null
+}
+
+export interface DownloadedManga {
+  manga: MangaItem
+  chapters: number
+  bytes: number
+}
+
+export interface UpdateItem {
+  manga: MangaItem
+  chapters: string[]
+  createdAt: number
+}
+
+export interface StatsEntry {
+  manga: MangaItem
+  ms: number
+  pages: number
+}
+
+export interface Stats {
+  totalMs: number
+  totalPages: number
+  days: { day: string; ms: number }[]
+  manga: StatsEntry[]
+}
+
+export type ReaderMode = 'standard' | 'reversed' | 'vertical' | 'webtoon'
+export type ScaleMode = 'fit-center' | 'fit-width' | 'fit-height' | 'original'
+export type TapAction = 'prev' | 'next' | 'menu' | 'none'
+export type ListMode = 'grid' | 'list' | 'detailed'
+
+export interface ColorFilter {
+  brightness: number
+  contrast: number
+  inverted: boolean
+  grayscale: boolean
+  book: boolean
+}
+
+export interface Settings {
+  theme: 'system' | 'light' | 'dark'
+  amoled: boolean
+  accent: string
+  listMode: ListMode
+  gridSize: number
+  showProgress: boolean
+  showBadges: boolean
+  collapseDescription: boolean
+  confirmExit: boolean
+
+  sourceLanguages: string[]
+  hideBroken: boolean
+  disableNsfw: boolean
+  incognitoNsfw: boolean
+  autoMirror: boolean
+
+  readerMode: ReaderMode
+  doublePage: boolean
+  /** En double page, la première page reste seule (couverture) */
+  singleCover: boolean
+  autoDetectWebtoon: boolean
+  scaleMode: ScaleMode
+  pageAnimation: boolean
+  cropPages: boolean
+  readerBackground: 'default' | 'white' | 'black' | 'gray'
+  pageNumbers: boolean
+  webtoonZoom: number
+  webtoonGaps: boolean
+  /** 9 zones, de gauche à droite puis de haut en bas */
+  tapGrid: TapAction[]
+  invertControls: boolean
+  zoomButtons: boolean
+  fullscreen: boolean
+  keepScreenOn: boolean
+  infoBar: boolean
+  infoBarTransparent: boolean
+  chapterToast: boolean
+  preloadPages: number
+  colorFilter: ColorFilter
+  einkFlash: boolean
+  einkFlashMs: number
+  einkFlashEvery: number
+  einkFlashColor: 'white' | 'black'
+
+  downloadDir: string
+  downloadFormat: 'cbz' | 'folder'
+  deleteReadDownloads: boolean
+  savePagesDir: string
+  askSaveDir: boolean
+  localDirs: string[]
+
+  trackerEnabled: boolean
+  trackerHours: number
+  /** null : tous les favoris suivis par leur catégorie */
+  trackerHistory: boolean
+  trackerNotifications: boolean
+  trackerAutoDownload: boolean
+
+  suggestionsEnabled: boolean
+  suggestionsIncludeDisabled: boolean
+  suggestionsExclude: string
+
+  proxyType: 'none' | 'http' | 'socks'
+  proxyAddress: string
+  proxyPort: number
+  proxyUsername: string
+  proxyPassword: string
+  doh: 'none' | 'google' | 'cloudflare' | 'adguard'
+  ignoreSslErrors: boolean
+
+  periodicBackup: boolean
+  periodicBackupDir: string
+  periodicBackupDays: number
+  periodicBackupKeep: number
+  lastBackupAt: number
+
+  statsEnabled: boolean
+  contentProtection: boolean
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  theme: 'system',
+  amoled: false,
+  accent: '#6d5cf0',
+  listMode: 'grid',
+  gridSize: 160,
+  showProgress: true,
+  showBadges: true,
+  collapseDescription: true,
+  confirmExit: false,
+
+  sourceLanguages: [],
+  hideBroken: true,
+  disableNsfw: false,
+  incognitoNsfw: false,
+  autoMirror: true,
+
+  readerMode: 'standard',
+  doublePage: false,
+  singleCover: true,
+  autoDetectWebtoon: true,
+  scaleMode: 'fit-center',
+  pageAnimation: true,
+  cropPages: false,
+  readerBackground: 'default',
+  pageNumbers: false,
+  webtoonZoom: 50,
+  webtoonGaps: false,
+  tapGrid: ['prev', 'prev', 'next', 'prev', 'menu', 'next', 'prev', 'next', 'next'],
+  invertControls: false,
+  zoomButtons: true,
+  fullscreen: false,
+  keepScreenOn: true,
+  infoBar: true,
+  infoBarTransparent: true,
+  chapterToast: true,
+  preloadPages: 4,
+  colorFilter: { brightness: 0, contrast: 0, inverted: false, grayscale: false, book: false },
+  einkFlash: false,
+  einkFlashMs: 100,
+  einkFlashEvery: 1,
+  einkFlashColor: 'black',
+
+  downloadDir: '',
+  downloadFormat: 'cbz',
+  deleteReadDownloads: false,
+  savePagesDir: '',
+  askSaveDir: true,
+  localDirs: [],
+
+  trackerEnabled: true,
+  trackerHours: 6,
+  trackerHistory: false,
+  trackerNotifications: true,
+  trackerAutoDownload: false,
+
+  suggestionsEnabled: false,
+  suggestionsIncludeDisabled: false,
+  suggestionsExclude: '',
+
+  proxyType: 'none',
+  proxyAddress: '',
+  proxyPort: 8080,
+  proxyUsername: '',
+  proxyPassword: '',
+  doh: 'none',
+  ignoreSslErrors: false,
+
+  periodicBackup: false,
+  periodicBackupDir: '',
+  periodicBackupDays: 7,
+  periodicBackupKeep: 10,
+  lastBackupAt: 0,
+
+  statsEnabled: true,
+  contentProtection: false,
+}
+
+export interface AppError {
+  type:
+    | 'cloudflare'
+    | 'blocked'
+    | 'browser'
+    | 'auth'
+    | 'rate_limit'
+    | 'not_found'
+    | 'unavailable'
+    | 'network'
+    | 'error'
+  message: string
+  url?: string
+  source?: string | null
+  userAgent?: string | null
+}
+
+export type ClearTarget = 'searchHistory' | 'updates' | 'covers' | 'pages' | 'cookies' | 'browser' | 'history' | 'database'
+
+export interface AppInfo {
+  version: string
+  parsersRevision: string
+  dataDir: string
+  cacheDir: string
+  backupDir: string
+  cacheBytes: { covers: number; pages: number }
+  hasPassword: boolean
+  platform: string
+}
+
+export interface ImportCandidate {
+  path: string
+  title: string
+  /** `kotatsu` : téléchargement de l'application Android, rattaché à sa source */
+  kind: 'kotatsu' | 'series' | 'volume'
+  chapters: number
+  bytes: number
+  /** Déjà présent dans la bibliothèque */
+  already: boolean
+}
+
+export interface ImportSkipped {
+  path: string
+  reason: string
+}
+
+export interface ImportChoice {
+  path: string
+  title: string
+  /** Un manga par fichier plutôt qu'une série */
+  split: boolean
+}
+
+/** Une étape de la vérification de la bibliothèque, au démarrage. */
+export interface SyncStep {
+  done: number
+  total: number
+  title: string
+  mangaId: string | null
+  status: 'ok' | 'added' | 'updated' | 'missing'
+}
+
+export interface SyncSummary {
+  checked: number
+  changed: number
+  /** Chapitres dont le fichier a disparu */
+  removed: number
+  missing: { id: string; title: string; path: string }[]
+  ms: number
+}
+
+export interface ImportSummary {
+  history: number
+  favourites: number
+  categories: number
+  bookmarks: number
+  stats: number
+  settings: boolean
+  errors: string[]
+}
+
+export interface Api {
+  'sources.list'(): Source[]
+  'sources.update'(names: string[], patch: { pinned?: boolean; enabled?: boolean }): void
+  'source.info'(name: string): SourceInfo
+  'source.filters'(name: string): FilterOptions
+  'source.list'(name: string, offset: number, order: string | null, filter: MangaFilter): MangaItem[]
+  'source.setConfig'(name: string, key: string, value: string | boolean): void
+  'source.auth'(name: string): AuthState
+  'source.login'(name: string): AuthState
+  'source.clearCookies'(name: string): void
+
+  'manga.get'(id: string): MangaItem | null
+  'manga.details'(id: string, force?: boolean): Details
+  'manga.related'(id: string): MangaItem[]
+  'manga.alternatives'(id: string, source: string): MangaItem[]
+  'manga.migrate'(fromId: string, toId: string): void
+  'manga.resolveLink'(url: string): MangaItem | null
+  'manga.setPrefs'(id: string, prefs: MangaPrefs): void
+
+  'reader.pages'(mangaId: string, chapterId: string): ReaderPage[]
+  'reader.savePage'(src: string, name: string): string | null
+  'reader.progress'(progress: Omit<History, 'createdAt' | 'updatedAt'>, incognito: boolean): void
+  'reader.time'(mangaId: string, ms: number, pages: number): void
+
+  'history.list'(): HistoryItem[]
+  'history.remove'(mangaIds: string[]): void
+  'history.markRead'(mangaId: string): void
+
+  'categories.list'(): Category[]
+  'categories.create'(title: string): number
+  'categories.update'(id: number, patch: { title?: string; track?: boolean }): void
+  'categories.remove'(id: number): void
+  'categories.move'(id: number, delta: number): void
+  'favourites.list'(categoryId: number | null): MangaItem[]
+  'favourites.set'(mangaId: string, categoryIds: number[]): void
+
+  'bookmarks.list'(): BookmarkGroup[]
+  'bookmarks.toggle'(bookmark: Omit<Bookmark, 'createdAt'>): boolean
+
+  'downloads.jobs'(): DownloadJob[]
+  'downloads.library'(): DownloadedManga[]
+  'downloads.add'(mangaId: string, chapterIds: string[]): void
+  'downloads.pause'(jobId: number): void
+  'downloads.resume'(jobId: number): void
+  'downloads.cancel'(jobId: number): void
+
+  'library.sync'(): SyncSummary
+  'local.list'(): MangaItem[]
+  'local.import'(): number
+  'local.scan'(): { root: string; candidates: ImportCandidate[]; skipped: ImportSkipped[] } | null
+  'local.add'(choices: ImportChoice[], categoryId: number | null): number
+
+  'library.files'(mangaId: string, chapterIds: string[] | null): { paths: string[]; bytes: number }
+  'library.remove'(mangaId: string, chapterIds: string[] | null, deleteFiles: boolean): { failed: string[] }
+
+  'updates.list'(): UpdateItem[]
+  'updates.check'(): number
+  'updates.clear'(): void
+
+  'suggestions.list'(): MangaItem[]
+  'suggestions.refresh'(): number
+
+  'stats.get'(days: number): Stats
+  'stats.clear'(): void
+
+  'search.history'(): string[]
+  'search.remember'(query: string): void
+
+  'backup.export'(): string | null
+  'backup.import'(): ImportSummary | null
+
+  'settings.get'(): Settings
+  'settings.set'(patch: Partial<Settings>): Settings
+
+  'data.clear'(target: ClearTarget): void
+
+  'app.info'(): AppInfo
+  'app.openExternal'(url: string): void
+  'app.openFolder'(which: 'data' | 'cache' | 'backups'): void
+  'app.copy'(text: string): void
+  'app.pickDirectory'(): string | null
+  'app.fullscreen'(value: boolean): void
+  'app.keepAwake'(value: boolean): void
+  'app.setPassword'(current: string, next: string): boolean
+  'app.unlock'(password: string): boolean
+  'app.locked'(): boolean
+  'browser.resolve'(error: AppError): boolean
+  'browser.open'(url: string): void
+}
+
+export type ApiMethod = keyof Api
+
+export type ApiResponse<T> = { ok: true; value: T } | { ok: false; error: AppError }
+
+export type AppEvent = 'downloads' | 'library' | 'updates' | 'fullscreen' | 'progress' | 'navigate' | 'sync'
