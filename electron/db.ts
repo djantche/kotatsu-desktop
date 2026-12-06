@@ -10,6 +10,7 @@ import {
   type MangaPrefs,
   type Settings,
 } from '../shared/types'
+import { t } from '../shared/i18n.ts'
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS manga (
@@ -191,7 +192,7 @@ export class Database {
 
   requireManga(id: string): Manga {
     const manga = this.manga(id)
-    if (!manga) throw new Error('Manga inconnu')
+    if (!manga) throw new Error(t('Unknown manga'))
     return manga
   }
 

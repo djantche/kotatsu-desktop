@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { createContext, Suspense, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, createContext, Suspense, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { DEFAULT_SETTINGS, type MangaItem, type Settings, type SyncStep, type SyncSummary } from '../../shared/types'
 import { call, refreshQueries, toAppError, useEvent, useQuery } from '@/lib/api'
 import { coverSrc, thumbSrc } from '@/lib/format'
@@ -10,6 +10,8 @@ import { ConfirmProvider, TooltipLayer, useScrollbarActivity } from './controls'
 import { Icon, type IconName } from './icons'
 import { ReaderView, type ReaderTarget } from './reader/reader'
 import { Button, Input, Modal, Spinner } from './ui'
+import { getLocale, setLocale, t, tn, tx } from '../../shared/i18n'
+import type { Locale } from '../../shared/i18n'
 
 interface SettingsValue {
   settings: Settings
@@ -43,27 +45,27 @@ export function useAction() {
 
 const NAV: { title: string; items: { href: string; label: string; icon: IconName }[] }[] = [
   {
-    title: 'Bibliothèque',
+    title: 'Library',
     items: [
-      { href: '/', label: 'Reprendre', icon: 'history' },
-      { href: '/favourites/', label: 'Favoris', icon: 'heart' },
-      { href: '/bookmarks/', label: 'Signets', icon: 'bookmark' },
-      { href: '/local/', label: 'Sur ce PC', icon: 'folder' },
+      { href: '/', label: 'Resume', icon: 'history' },
+      { href: '/favourites/', label: 'Favourites', icon: 'heart' },
+      { href: '/bookmarks/', label: 'Bookmarks', icon: 'bookmark' },
+      { href: '/local/', label: 'On this PC', icon: 'folder' },
     ],
   },
   {
-    title: 'Découvrir',
+    title: 'Discover',
     items: [
-      { href: '/explore/', label: 'Explorer', icon: 'compass' },
-      { href: '/updates/', label: 'Nouveautés', icon: 'bell' },
-      { href: '/suggestions/', label: 'Pour vous', icon: 'sparkles' },
+      { href: '/explore/', label: 'Explore', icon: 'compass' },
+      { href: '/updates/', label: 'Updates', icon: 'bell' },
+      { href: '/suggestions/', label: 'For you', icon: 'sparkles' },
     ],
   },
   {
-    title: 'Activité',
+    title: 'Activity',
     items: [
-      { href: '/downloads/', label: 'Téléchargements', icon: 'download' },
-      { href: '/stats/', label: 'Statistiques', icon: 'chart' },
+      { href: '/downloads/', label: 'Downloads', icon: 'download' },
+      { href: '/stats/', label: 'Statistics', icon: 'chart' },
     ],
   },
 ]
@@ -112,24 +114,24 @@ function Sidebar() {
       <button
         type="button"
         onClick={() => router.push('/search/')}
-        title="Rechercher (Ctrl+K)"
+        title={t('Search (Ctrl+K)')}
         className="mb-3 flex h-10 items-center justify-center gap-3 rounded-xl bg-ink/[0.045] px-3 text-muted transition hover:bg-ink/[0.07] hover:text-ink lg:justify-start"
       >
         <Icon name="search" />
-        <span className="hidden flex-1 text-left lg:block">Rechercher</span>
+        <span className="hidden flex-1 text-left lg:block">{t('Search')}</span>
         <kbd className="hidden rounded-md bg-surface px-1.5 text-[11px] font-bold shadow-sm lg:block">Ctrl K</kbd>
       </button>
       <nav className="no-scrollbar flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
         {NAV.map((group) => (
-          <div key={group.title} className="flex flex-col gap-0.5">
-            <p className="hidden px-3 pb-1 text-[11px] font-bold tracking-wider text-muted/80 uppercase lg:block">{group.title}</p>
+          <div key={tx(group.title)} className="flex flex-col gap-0.5">
+            <p className="hidden px-3 pb-1 text-[11px] font-bold tracking-wider text-muted/80 uppercase lg:block">{tx(group.title)}</p>
             {group.items.map((item) => (
-              <NavLink key={item.href} {...item} badge={badges[item.href]} />
+              <NavLink key={item.href} {...item} label={tx(item.label)} badge={badges[item.href]} />
             ))}
           </div>
         ))}
       </nav>
-      <NavLink href="/settings/" label="Réglages" icon="settings" />
+      <NavLink href="/settings/" label={t('Settings')} icon="settings" />
     </aside>
   )
 }
@@ -153,11 +155,11 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
       <div className="flex size-16 items-center justify-center rounded-3xl bg-soft">
         <Icon name="lock" size={28} />
       </div>
-      <h1 className="text-xl font-extrabold">Application verrouillée</h1>
-      <Input type="password" autoFocus placeholder="Mot de passe" value={password} onChange={(e) => setPassword(e.target.value)} />
-      {wrong && <p className="text-sm text-red-500">Mot de passe incorrect</p>}
+      <h1 className="text-xl font-extrabold">{t('App locked')}</h1>
+      <Input type="password" autoFocus placeholder={t('Password')} value={password} onChange={(e) => setPassword(e.target.value)} />
+      {wrong && <p className="text-sm text-red-500">{t('Wrong password')}</p>}
       <Button type="submit" variant="primary" disabled={busy || !password}>
-        Déverrouiller
+        {t('Unlock')}
       </Button>
     </form>
   )
@@ -185,11 +187,11 @@ function Progress() {
 type StartStatus = SyncStep['status'] | 'pending'
 
 const STATUS: Record<StartStatus, { icon: IconName | null; label: string; tone: string }> = {
-  pending: { icon: null, label: 'En attente', tone: 'text-muted' },
-  ok: { icon: 'check', label: 'À jour', tone: 'text-emerald-500' },
-  added: { icon: 'plus', label: 'Ajouté', tone: 'text-accent' },
-  updated: { icon: 'refresh', label: 'Mis à jour', tone: 'text-accent' },
-  missing: { icon: 'close', label: 'Introuvable', tone: 'text-red-500' },
+  pending: { icon: null, label: 'Waiting', tone: 'text-muted' },
+  ok: { icon: 'check', label: 'Up to date', tone: 'text-emerald-500' },
+  added: { icon: 'plus', label: 'Added', tone: 'text-accent' },
+  updated: { icon: 'refresh', label: 'Updated', tone: 'text-accent' },
+  missing: { icon: 'close', label: 'Not found', tone: 'text-red-500' },
 }
 
 /**
@@ -222,7 +224,7 @@ function Startup({ onDone }: { onDone: () => void }) {
       (list) => {
         if (!alive) return
         if (!list.length) finished.current()
-        setItems(list.sort((a, b) => a.title.localeCompare(b.title, 'fr')).map((m) => ({ id: m.id, title: m.title, manga: m, status: 'pending' })))
+        setItems(list.sort((a, b) => a.title.localeCompare(b.title, getLocale())).map((m) => ({ id: m.id, title: m.title, manga: m, status: 'pending' })))
       },
       () => finished.current(),
     )
@@ -250,10 +252,10 @@ function Startup({ onDone }: { onDone: () => void }) {
           {summary
             ? summary.changed || summary.removed || summary.missing.length
               ? `${summary.changed} manga(s) relu(s)${summary.missing.length ? ` · ${summary.missing.length} introuvable(s)` : ''}`
-              : 'Bibliothèque à jour'
+              : t('Library up to date')
             : items
-              ? `Vérification de ${items.length} manga${items.length > 1 ? 's' : ''}…`
-              : 'Chargement de la bibliothèque…'}
+              ? tn(items.length, 'Checking {n} manga…', 'Checking {n} manga…|plural')
+              : t('Loading the library…')}
         </p>
         <div className="mt-5 h-1.5 w-full overflow-hidden rounded-full bg-softer">
           <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${percent}%` }} />
@@ -269,7 +271,7 @@ function Startup({ onDone }: { onDone: () => void }) {
                     {cover && <img src={thumbSrc(cover, 64)} alt="" className="size-full object-cover" draggable={false} />}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold">{item.title}</span>
-                  <span className={`flex items-center gap-1 text-xs font-semibold ${status.tone}`} title={status.label}>
+                  <span className={`flex items-center gap-1 text-xs font-semibold ${status.tone}`} title={tx(status.label)}>
                     {status.icon ? <Icon name={status.icon} size={15} /> : <span className="size-3 animate-spin rounded-full border-2 border-softer border-t-muted" />}
                   </span>
                 </li>
@@ -278,7 +280,7 @@ function Startup({ onDone }: { onDone: () => void }) {
           </ul>
         )}
         <button type="button" onClick={onDone} className="mt-4 text-xs font-bold text-muted hover:text-accent">
-          {summary ? 'Ouvrir' : 'Continuer sans attendre'}
+          {summary ? t('Open') : t('Continue without waiting')}
         </button>
       </div>
     </div>
@@ -292,6 +294,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [locked, setLocked] = useState(false)
   const [started, setStarted] = useState(false)
   const [settings, setSettings] = useState(DEFAULT_SETTINGS)
+  const [locale, setShownLocale] = useState<Locale>('en')
   const [message, setMessage] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const scroller = useRef<HTMLElement>(null)
@@ -306,19 +309,29 @@ export function Shell({ children }: { children: ReactNode }) {
     setTimeout(refreshQueries, 50)
   }, [])
 
+  // La langue est choisie par le processus principal, qui connaît celle du PC
+  const applyLocale = useCallback((next: Locale) => {
+    setLocale(next)
+    setShownLocale(next)
+    document.documentElement.lang = next
+  }, [])
+  const syncLocale = useCallback(() => call('app.locale').then(applyLocale), [applyLocale])
+
   const reload = useCallback(() => {
     call('settings.get').then(setSettings, () => {})
-  }, [])
+    syncLocale().catch(() => {})
+  }, [syncLocale])
 
   useEffect(() => {
-    Promise.all([call('app.locked'), call('settings.get')])
-      .then(([isLocked, value]) => {
+    Promise.all([call('app.locked'), call('settings.get'), call('app.locale')])
+      .then(([isLocked, value, language]) => {
         setLocked(isLocked)
         setSettings(value)
+        applyLocale(language)
       })
       .catch((error) => setMessage(toAppError(error).message))
       .finally(() => setReady(true))
-  }, [])
+  }, [applyLocale])
 
   useEffect(() => {
     const root = document.documentElement
@@ -328,8 +341,13 @@ export function Shell({ children }: { children: ReactNode }) {
 
   const update = useCallback((patch: Partial<Settings>) => {
     setSettings((s) => ({ ...s, ...patch }))
-    call('settings.set', patch).then(setSettings, (error) => setMessage(toAppError(error).message))
-  }, [])
+    call('settings.set', patch)
+      .then((next) => {
+        setSettings(next)
+        if ('language' in patch) return syncLocale()
+      })
+      .catch((error) => setMessage(toAppError(error).message))
+  }, [syncLocale])
 
   const toast = useCallback((text: string) => {
     clearTimeout(timer.current)
@@ -385,6 +403,8 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <SettingsContext.Provider value={{ settings, update, reload }}>
       <ToastContext.Provider value={toast}>
+        {/* Un changement de langue redessine toute l'interface */}
+        <Fragment key={locale}>
         <ConfirmProvider
           render={(options, answer) => (
             <Modal
@@ -393,10 +413,10 @@ export function Shell({ children }: { children: ReactNode }) {
               footer={
                 <>
                   <Button variant="ghost" onClick={() => answer(false)}>
-                    Annuler
+                    {t('Cancel')}
                   </Button>
                   <Button variant={options.danger ? 'danger-solid' : 'primary'} autoFocus onClick={() => answer(true)}>
-                    {options.confirm ?? 'Confirmer'}
+                    {options.confirm ?? t('Confirm')}
                   </Button>
                 </>
               }
@@ -429,7 +449,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <Progress />
           </div>
           {reading && (
-            <div className="animate-fade fixed inset-0 z-[45] bg-frame">
+            <div className="fixed inset-0 z-[45] bg-frame">
               <ReaderView key={`${reading.manga}:${reading.chapter}:${reading.page}`} target={reading} onClose={closeReader} />
             </div>
           )}
@@ -445,6 +465,7 @@ export function Shell({ children }: { children: ReactNode }) {
             {message}
           </div>
         )}
+        </Fragment>
       </ToastContext.Provider>
     </SettingsContext.Provider>
   )

@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
 import type { AppError } from '../shared/types'
+import { t, tx } from '../shared/i18n.ts'
 
 export class EngineError extends Error {
   constructor(readonly info: AppError) {
@@ -21,6 +22,12 @@ export interface EngineOptions {
 }
 
 /** Processus Java qui fait tourner les parsers. Relancé à la demande s'il s'arrête. */
+/** Les messages du moteur sont en anglais ; « Host not found » porte en plus le nom de l'hôte. */
+function translated(message: string | undefined): string {
+  const host = message?.match(/^Host not found: (.*)$/)
+  return host ? t('Host not found: {host}', { host: host[1] }) : tx(message ?? '')
+}
+
 export class Engine {
   private child: ChildProcessWithoutNullStreams | null = null
   private starting: Promise<void> | null = null
@@ -55,7 +62,7 @@ export class Engine {
   private async boot(): Promise<void> {
     const { libDir, javaHome } = this.options
     if (!existsSync(libDir)) {
-      throw new EngineError({ type: 'error', message: `Moteur introuvable (${libDir}). Lancez « npm run engine ».` })
+      throw new EngineError({ type: 'error', message: t('Engine not found ({dir}). Run “npm run engine”.', { dir: libDir }) })
     }
     const executable = process.platform === 'win32' ? 'java.exe' : 'java'
     const java = javaHome ? path.join(javaHome, 'bin', executable) : executable
@@ -79,8 +86,8 @@ export class Engine {
       for (const { reject } of this.pending.values()) reject(new EngineError({ type: 'error', message }))
       this.pending.clear()
     }
-    child.on('error', (error) => fail(`Impossible de lancer Java : ${error.message}`))
-    child.on('exit', (code) => fail(`Le moteur s'est arrêté (code ${code}). ${this.stderrTail.slice(-600)}`))
+    child.on('error', (error) => fail(t('Could not start Java: {message}', { message: error.message })))
+    child.on('exit', (code) => fail(`${t('The engine stopped (code {code}).', { code: String(code) })} ${this.stderrTail.slice(-600)}`))
     createInterface({ input: child.stdout }).on('line', (line) => this.onLine(line))
 
     const result = await this.send<{ revision: string }>('init', this.options.init)
@@ -90,7 +97,7 @@ export class Engine {
 
   private send<T>(method: string, params: object): Promise<T> {
     const child = this.child
-    if (!child) return Promise.reject(new EngineError({ type: 'error', message: 'Moteur arrêté' }))
+    if (!child) return Promise.reject(new EngineError({ type: 'error', message: t('Engine stopped') }))
     const id = ++this.nextId
     return new Promise<T>((resolve, reject) => {
       this.pending.set(id, { resolve, reject })
@@ -115,7 +122,7 @@ export class Engine {
     const waiting = this.pending.get(message.id)
     if (!waiting) return
     this.pending.delete(message.id)
-    if (message.error) waiting.reject(new EngineError(message.error))
+    if (message.error) waiting.reject(new EngineError({ ...message.error, message: translated(message.error.message) }))
     else waiting.resolve(message.result)
   }
 }

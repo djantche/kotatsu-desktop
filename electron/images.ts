@@ -5,6 +5,7 @@ import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { Engine } from './engine'
 import { readZipEntry } from './local'
+import { t } from '../shared/i18n.ts'
 
 export const IMAGE_SCHEME: Electron.CustomScheme = {
   scheme: 'kimg',
@@ -38,15 +39,15 @@ export async function loadImage(
   if (kind === 'remote') {
     // Jaquettes des services de suivi : seuls leurs serveurs d'images sont joignables
     const target = new URL(q.get('u') ?? '')
-    if (target.protocol !== 'https:' || !/(^|\.)(anilist\.co|myanimelist\.net)$/.test(target.hostname)) throw new Error('Adresse non autorisée')
+    if (target.protocol !== 'https:' || !/(^|\.)(anilist\.co|myanimelist\.net)$/.test(target.hostname)) throw new Error(t('Address not allowed'))
     const response = await net.fetch(target.href)
-    if (!response.ok) throw new Error(`Image : erreur ${response.status}`)
+    if (!response.ok) throw new Error(t('Image: error {status}', { status: response.status }))
     const data = Buffer.from(await response.arrayBuffer())
     return { data, mime: mimeOf(data) }
   }
   if (kind === 'zip' || kind === 'file') {
     const file = path.resolve(q.get('f') ?? '')
-    if (!allowed(file)) throw new Error('Chemin non autorisé')
+    if (!allowed(file)) throw new Error(t('Path not allowed'))
     const data = kind === 'zip' ? await readZipEntry(file, q.get('e') ?? '') : await readFile(file)
     return { data, mime: mimeOf(data) }
   }
@@ -73,7 +74,7 @@ async function thumbnail(src: string, engine: Engine, allowed: (file: string) =>
   const inner = url.searchParams.get('u') ?? ''
   const wanted = Number(url.searchParams.get('w')) || 320
   const width = THUMB_WIDTHS.find((w) => w >= wanted) ?? THUMB_WIDTHS.at(-1)!
-  if (!inner.startsWith('kimg:') || inner.startsWith('kimg://thumb')) throw new Error('Image invalide')
+  if (!inner.startsWith('kimg:') || inner.startsWith('kimg://thumb')) throw new Error(t('Invalid image'))
   // Un fichier local remplacé change de date : sa miniature est refaite
   const local = new URL(inner).searchParams.get('f')
   const version = local ? ((await stat(local).catch(() => null))?.mtimeMs ?? 0) : 0

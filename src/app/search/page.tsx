@@ -10,6 +10,7 @@ import { useAction, useSettings, useToast } from '@/components/shell'
 import { Button, Chip, Disclosure, Empty, Input, Page, Spinner } from '@/components/ui'
 import { call, toAppError } from '@/lib/api'
 import { mangaHref, sourceHref } from '@/lib/format'
+import { t } from '../../../shared/i18n'
 
 interface Row {
   source: Source
@@ -82,7 +83,7 @@ export default function SearchPage() {
       return run(async () => {
         const manga = await call('manga.resolveLink', q)
         if (manga) router.push(mangaHref(manga.id))
-        else toast('Aucune source ne reconnaît ce lien.')
+        else toast(t('No source recognises this link.'))
       })
     }
     run(() => call('search.remember', q))
@@ -94,7 +95,7 @@ export default function SearchPage() {
   const found = rows.filter((r) => r.items?.length)
 
   return (
-    <Page title="Rechercher" subtitle="Dans vos sources, ou collez le lien d’un manga.">
+    <Page title={t('Search')} subtitle={t('In your sources, or paste the link of a manga.')}>
       <form
         className="mb-6 flex gap-2"
         onSubmit={(e) => {
@@ -102,9 +103,9 @@ export default function SearchPage() {
           submit(text)
         }}
       >
-        <Input autoFocus className="!h-12 min-w-0 flex-1 !rounded-2xl text-base" placeholder="Titre, auteur ou lien" value={text} onChange={(e) => setText(e.target.value)} />
+        <Input autoFocus className="!h-12 min-w-0 flex-1 !rounded-2xl text-base" placeholder={t('Title, author or link')} value={text} onChange={(e) => setText(e.target.value)} />
         <Button type="submit" variant="primary" icon="search" className="!h-12 !rounded-2xl">
-          Rechercher
+          {t('Search')}
         </Button>
       </form>
       {!query && history.length > 0 && (
@@ -117,15 +118,15 @@ export default function SearchPage() {
         </div>
       )}
       {query && noSources && (
-        <Empty icon="compass" title="Aucune source activée">
+        <Empty icon="compass" title={t('No source enabled')}>
           <Link href="/explore/" className="font-semibold text-accent">
-            Choisir des sources
+            {t('Choose sources')}
           </Link>
         </Empty>
       )}
       {pending > 0 && (
         <p className="mb-6 text-xs font-semibold text-muted">
-          Recherche en cours : {rows.length - pending}/{rows.length} sources
+          {t('Searching: {done}/{total} sources', { done: rows.length - pending, total: rows.length })}
         </p>
       )}
       {found.map(({ source, items }) => (
@@ -134,7 +135,7 @@ export default function SearchPage() {
             <SourceIcon source={source} favicon small />
             <h2 className="flex-1 font-bold">{source.title}</h2>
             <Link href={sourceHref(source.name, `&q=${encodeURIComponent(query)}`)} className="text-xs font-bold text-accent">
-              Tout voir
+              {t('See all')}
             </Link>
           </div>
           <ul className="flex gap-4 overflow-x-auto pb-2">
@@ -149,10 +150,10 @@ export default function SearchPage() {
           </ul>
         </section>
       ))}
-      {query && !noSources && pending === 0 && found.length === 0 && rows.length > 0 && <Empty icon="search" title="Aucun résultat" />}
+      {query && !noSources && pending === 0 && found.length === 0 && rows.length > 0 && <Empty icon="search" title={t('No results')} />}
       {query && rows.length === 0 && !noSources && <Spinner />}
       {failed.length > 0 && pending === 0 && (
-        <Disclosure className="text-xs text-muted" summary={`${failed.length} source(s) en échec`}>
+        <Disclosure className="text-xs text-muted" summary={t('{n} source(s) failed', { n: failed.length })}>
           <ul className="selectable mt-2 flex flex-col gap-1">
             {failed.map((r) => (
               <li key={r.source.name}>

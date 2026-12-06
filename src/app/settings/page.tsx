@@ -11,6 +11,7 @@ import { Icon, type IconName } from '@/components/icons'
 import { Button, Input, Page, Select, Spinner, Toggle, useConfirm } from '@/components/ui'
 import { call, useQuery } from '@/lib/api'
 import { formatBytes, formatDate } from '@/lib/format'
+import { t, tx } from '../../../shared/i18n'
 
 type KeysOf<T> = { [K in keyof Settings]: Settings[K] extends T ? K : never }[keyof Settings]
 
@@ -99,7 +100,7 @@ function Folder({ name, label, fallback }: { name: 'downloadDir' | 'savePagesDir
           })
         }
       >
-        Choisir
+        {t('Choose')}
       </Button>
     </Row>
   )
@@ -111,15 +112,18 @@ function Appearance() {
   const { settings, update } = useSettings()
   return (
     <>
-      <Card title="Thème">
-        <Choice name="theme" label="Apparence" options={[['system', 'Comme le système'], ['light', 'Claire'], ['dark', 'Sombre']]} />
-        <Switch name="amoled" label="Noir pur" hint="En thème sombre, pour les écrans OLED." />
-        <Row label="Couleur d’accent">
+      <Card title={t('Language')}>
+        <Choice name="language" label={t('Interface language')} options={[['system', t('Same as the system')], ['fr', 'Français'], ['en', 'English']]} />
+      </Card>
+      <Card title={t('Theme')}>
+        <Choice name="theme" label={t('Appearance')} options={[['system', t('Same as the system')], ['light', t('Light')], ['dark', t('Dark')]]} />
+        <Switch name="amoled" label={t('Pure black')} hint={t('In dark theme, for OLED screens.')} />
+        <Row label={t('Accent colour')}>
           {ACCENTS.map((color) => (
             <button
               key={color}
               type="button"
-              aria-label={`Accent ${color}`}
+              aria-label={`${t('Accent colour')} ${color}`}
               onClick={() => update({ accent: color })}
               className={`size-7 rounded-full transition ${settings.accent === color ? 'ring-2 ring-ink ring-offset-2 ring-offset-surface' : 'hover:scale-110'}`}
               style={{ background: color }}
@@ -127,13 +131,13 @@ function Appearance() {
           ))}
         </Row>
       </Card>
-      <Card title="Listes et fiches">
-        <Choice name="listMode" label="Présentation" options={VIEWS.map((v) => [v.value, v.label])} />
-        <Choice name="chapterView" label="Chapitres d’une fiche" options={[['list', 'Liste'], ['grid', 'Couvertures']]} />
-        <Switch name="showProgress" label="Progression sur les couvertures" />
-        <Switch name="showBadges" label="Badges (favoris, nouveautés)" />
-        <Switch name="collapseDescription" label="Replier les longues descriptions" />
-        <Switch name="confirmExit" label="Confirmer avant de quitter" />
+      <Card title={t('Lists and manga pages')}>
+        <Choice name="listMode" label={t('Layout')} options={VIEWS.map((v) => [v.value, tx(v.label)])} />
+        <Choice name="chapterView" label={t('Chapters on a manga page')} options={[['list', t('List')], ['grid', t('Covers')]]} />
+        <Switch name="showProgress" label={t('Progress on covers')} />
+        <Switch name="showBadges" label={t('Badges (favourites, updates)')} />
+        <Switch name="collapseDescription" label={t('Collapse long descriptions')} />
+        <Switch name="confirmExit" label={t('Confirm before quitting')} />
       </Card>
     </>
   )
@@ -145,44 +149,45 @@ function ReaderSection() {
   return (
     <>
       <Card title="Pages">
-        <Choice name="readerMode" label="Mode par défaut" options={MODES.map((m) => [m.value, m.label])} />
-        <Switch name="autoDetectWebtoon" label="Détecter les webtoons" />
-        <Switch name="doublePage" label="Double page" />
-        <Switch name="singleCover" label="Couverture seule en double page" hint="La première page reste seule, les suivantes vont par deux." />
-        <Choice name="scaleMode" label="Ajustement" options={SCALES.map((s) => [s.value, s.label])} />
-        <Switch name="pageAnimation" label="Animation de changement de page" />
-        <Switch name="cropPages" label="Rogner les marges" />
-        <Choice name="readerBackground" label="Fond" options={[['default', 'Du thème'], ['white', 'Blanc'], ['gray', 'Gris'], ['black', 'Noir']]} />
-        <Choice name="preloadPages" label="Pages chargées à l’avance" options={[[0, 'Aucune'], [2, '2'], [4, '4'], [8, '8'], [15, '15']]} />
-        <Choice name="webtoonZoom" label="Largeur en mode webtoon" options={[[35, '35 %'], [50, '50 %'], [65, '65 %'], [80, '80 %'], [100, '100 %']]} />
-        <Switch name="webtoonGaps" label="Espaces en mode webtoon" />
+        <Choice name="readerMode" label={t('Default mode')} options={MODES.map((m) => [m.value, tx(m.label as string)])} />
+        <Switch name="autoDetectWebtoon" label={t('Detect webtoons')} />
+        <Switch name="doublePage" label={t('Double page')} />
+        <Switch name="singleCover" label={t('Cover alone in double page')} hint={t('The first page stays alone, the following ones go in pairs.')} />
+        <Switch name="wideAlone" label={t('Wide pages alone in double page')} hint={t('A page wider than it is tall is shown by itself.')} />
+        <Choice name="scaleMode" label={t('Fit')} options={SCALES.map((s) => [s.value, tx(s.label as string)])} />
+        <Switch name="pageAnimation" label={t('Page turn animation')} />
+        <Switch name="cropPages" label={t('Crop margins')} />
+        <Choice name="readerBackground" label={t('Background')} options={[['default', t('From theme')], ['white', t('White')], ['gray', t('Grey')], ['black', t('Black')]]} />
+        <Choice name="preloadPages" label={t('Pages loaded in advance')} options={[[0, t('None|f')], [2, '2'], [4, '4'], [8, '8'], [15, '15']]} />
+        <Choice name="webtoonZoom" label={t('Width in webtoon mode')} options={[[35, '35 %'], [50, '50 %'], [65, '65 %'], [80, '80 %'], [100, '100 %']]} />
+        <Switch name="webtoonGaps" label={t('Gaps in webtoon mode')} />
       </Card>
-      <Card title="Commandes">
-        <Row label="Zones cliquables" hint="La page est découpée en neuf zones : choisissez l’action de chacune.">
+      <Card title={t('Controls')}>
+        <Row label={t('Tap zones')} hint={t('The page is split into nine zones: choose the action of each one.')}>
           <TapGrid className="w-80" value={settings.tapGrid} onChange={(tapGrid) => update({ tapGrid })} />
         </Row>
-        <Switch name="invertControls" label="Inverser les commandes" />
-        <Switch name="zoomButtons" label="Boutons de zoom" />
-        <Row label="Raccourcis clavier" hint="Aussi depuis le lecteur, avec la touche ?">
+        <Switch name="invertControls" label={t('Invert controls')} />
+        <Switch name="zoomButtons" label={t('Zoom buttons')} />
+        <Row label={t('Keyboard shortcuts')} hint={t('Also from the reader, with the ? key')}>
           <Button small icon="keyboard" onClick={() => setHelp(true)}>
-            Afficher
+            {t('Show')}
           </Button>
         </Row>
         {help && <ShortcutsHelp onClose={() => setHelp(false)} />}
       </Card>
-      <Card title="Écran">
-        <Switch name="fullscreen" label="Lire en plein écran" />
-        <Switch name="keepScreenOn" label="Empêcher la mise en veille" />
-        <Switch name="pinReaderBar" label="Titre toujours visible" hint="Sinon la barre du haut revient dès qu’on remonte." />
-        <Switch name="infoBar" label="Barre d’information" />
-        <Switch name="infoBarTransparent" label="Barre d’information translucide" />
-        <Switch name="chapterToast" label="Annoncer le chapitre" />
+      <Card title={t('Screen')}>
+        <Switch name="fullscreen" label={t('Read in full screen')} />
+        <Switch name="keepScreenOn" label={t('Prevent sleep')} />
+        <Switch name="pinReaderBar" label={t('Title always visible')} hint={t('Otherwise the top bar comes back when you scroll up.')} />
+        <Switch name="infoBar" label={t('Info bar')} />
+        <Switch name="infoBarTransparent" label={t('Translucent info bar')} />
+        <Switch name="chapterToast" label={t('Announce the chapter')} />
       </Card>
-      <Card title="Écran à encre électronique">
-        <Switch name="einkFlash" label="Flash au changement de page" />
-        <Choice name="einkFlashMs" label="Durée du flash" options={[[50, '50 ms'], [100, '100 ms'], [200, '200 ms'], [400, '400 ms']]} />
-        <Choice name="einkFlashEvery" label="Fréquence" options={[[1, 'Chaque page'], [3, 'Toutes les 3'], [5, 'Toutes les 5'], [10, 'Toutes les 10']]} />
-        <Choice name="einkFlashColor" label="Couleur" options={[['black', 'Noir'], ['white', 'Blanc']]} />
+      <Card title={t('E-ink screen')}>
+        <Switch name="einkFlash" label={t('Flash on page turn')} />
+        <Choice name="einkFlashMs" label={t('Flash duration')} options={[[50, '50 ms'], [100, '100 ms'], [200, '200 ms'], [400, '400 ms']]} />
+        <Choice name="einkFlashEvery" label={t('Frequency')} options={[[1, t('Every page')], [3, t('Every 3 pages')], [5, t('Every 5 pages')], [10, t('Every 10 pages')]]} />
+        <Choice name="einkFlashColor" label={t('Colour')} options={[['black', t('Black')], ['white', t('White')]]} />
       </Card>
     </>
   )
@@ -191,10 +196,10 @@ function ReaderSection() {
 function SourcesSection() {
   return (
     <Card title="Sources">
-      <Switch name="autoMirror" label="Changer de miroir automatiquement" hint="Essaie les autres domaines d’un site quand il ne répond plus." />
-      <Switch name="hideBroken" label="Masquer les sources hors service" />
-      <Switch name="disableNsfw" label="Désactiver le contenu adulte" />
-      <Switch name="incognitoNsfw" label="Navigation privée pour le contenu adulte" hint="Ni historique ni notification." />
+      <Switch name="autoMirror" label={t('Switch mirrors automatically')} hint={t('Tries the other domains of a site when it stops responding.')} />
+      <Switch name="hideBroken" label={t('Hide broken sources')} />
+      <Switch name="disableNsfw" label={t('Disable adult content')} />
+      <Switch name="incognitoNsfw" label={t('Incognito for adult content')} hint={t('No history and no notifications.')} />
     </Card>
   )
 }
@@ -202,17 +207,17 @@ function SourcesSection() {
 function Discovery() {
   return (
     <>
-      <Card title="Nouveaux chapitres">
-        <Switch name="trackerEnabled" label="Vérifier automatiquement" hint="Tant que l’application est ouverte." />
-        <Choice name="trackerHours" label="Fréquence" options={[[1, 'Toutes les heures'], [3, 'Toutes les 3 h'], [6, 'Toutes les 6 h'], [12, 'Toutes les 12 h'], [24, 'Chaque jour']]} />
-        <Switch name="trackerHistory" label="Suivre aussi l’historique" hint="Les catégories suivies se choisissent dans Favoris." />
+      <Card title={t('New chapters')}>
+        <Switch name="trackerEnabled" label={t('Check automatically')} hint={t('While the app is open.')} />
+        <Choice name="trackerHours" label={t('Frequency')} options={[[1, t('Every hour')], [3, t('Every 3 h')], [6, t('Every 6 h')], [12, t('Every 12 h')], [24, t('Every day')]]} />
+        <Switch name="trackerHistory" label={t('Also track history')} hint={t('Tracked categories are chosen in Favourites.')} />
         <Switch name="trackerNotifications" label="Notifications" />
-        <Switch name="trackerAutoDownload" label="Télécharger les nouveaux chapitres" />
+        <Switch name="trackerAutoDownload" label={t('Download new chapters')} />
       </Card>
       <Card title="Suggestions">
-        <Switch name="suggestionsEnabled" label="Activer les suggestions" />
-        <Switch name="suggestionsIncludeDisabled" label="Inclure les sources non activées" />
-        <Text name="suggestionsExclude" label="Genres exclus" hint="Séparés par des virgules." />
+        <Switch name="suggestionsEnabled" label={t('Enable suggestions')} />
+        <Switch name="suggestionsIncludeDisabled" label={t('Include sources that are not enabled')} />
+        <Text name="suggestionsExclude" label={t('Excluded genres')} hint={t('Separated by commas.')} />
       </Card>
     </>
   )
@@ -223,24 +228,24 @@ function Downloads() {
   const run = useAction()
   return (
     <>
-      <Card title="Téléchargements">
-        <Folder name="downloadDir" label="Dossier de téléchargement" />
-        <Choice name="downloadFormat" label="Format" options={[['cbz', 'Archive CBZ'], ['folder', 'Dossier d’images']]} />
-        <Switch name="deleteReadDownloads" label="Supprimer les chapitres lus" />
+      <Card title={t('Downloads')}>
+        <Folder name="downloadDir" label={t('Download folder')} />
+        <Choice name="downloadFormat" label="Format" options={[['cbz', t('CBZ archive')], ['folder', t('Image folder')]]} />
+        <Switch name="deleteReadDownloads" label={t('Delete read chapters')} />
       </Card>
-      <Card title="Enregistrement des pages">
-        <Switch name="askSaveDir" label="Demander l’emplacement à chaque fois" />
-        <Folder name="savePagesDir" label="Dossier par défaut" fallback="Dossier Images" />
+      <Card title={t('Saving pages')}>
+        <Switch name="askSaveDir" label={t('Ask for the location every time')} />
+        <Folder name="savePagesDir" label={t('Default folder')} fallback={t('Pictures folder')} />
       </Card>
-      <Card title="Dossiers de bibliothèque locale">
+      <Card title={t('Local library folders')}>
         {settings.localDirs.map((dir) => (
           <Row key={dir} label={dir.split(/[/\\]/).pop() || dir} hint={dir}>
             <Button small variant="danger" onClick={() => update({ localDirs: settings.localDirs.filter((d) => d !== dir) })}>
-              Retirer
+              {t('Remove')}
             </Button>
           </Row>
         ))}
-        <Row label="Ajouter un dossier" hint="Chaque archive ou sous-dossier devient un manga.">
+        <Row label={t('Add a folder')} hint={t('Each archive or subfolder becomes a manga.')}>
           <Button
             small
             icon="plus"
@@ -251,7 +256,7 @@ function Downloads() {
               })
             }
           >
-            Ajouter
+            {t('Add')}
           </Button>
         </Row>
       </Card>
@@ -265,8 +270,8 @@ function Backups() {
   const toast = useToast()
   return (
     <>
-      <Card title="Sauvegarde et restauration">
-        <Row label="Importer une sauvegarde" hint="Compatible avec les sauvegardes de l’application Android : favoris, catégories, historique, signets et sources.">
+      <Card title={t('Backup and restore')}>
+        <Row label={t('Import a backup')} hint={t('Compatible with backups from the Android app: favourites, categories, history, bookmarks and sources.')}>
           <Button
             variant="primary"
             onClick={() =>
@@ -275,34 +280,39 @@ function Backups() {
                 if (!r) return
                 reload()
                 toast(
-                  `Importé : ${r.favourites} favoris, ${r.history} lectures, ${r.categories} catégories, ${r.bookmarks} signets` +
-                    (r.settings ? ', réglages' : '') +
-                    (r.errors.length ? ` · ${r.errors.length} erreur(s) : ${r.errors[0]}` : ''),
+                  t('Imported: {favourites} favourites, {history} readings, {categories} categories, {bookmarks} bookmarks', {
+                    favourites: r.favourites,
+                    history: r.history,
+                    categories: r.categories,
+                    bookmarks: r.bookmarks,
+                  }) +
+                    (r.settings ? t(', settings') : '') +
+                    (r.errors.length ? ` · ${t('{n} error(s): {first}', { n: r.errors.length, first: r.errors[0] })}` : ''),
                 )
               })
             }
           >
-            Importer
+            {t('Import')}
           </Button>
         </Row>
-        <Row label="Créer une sauvegarde">
+        <Row label={t('Create a backup')}>
           <Button
             onClick={() =>
               run(async () => {
                 const file = await call('backup.export')
-                if (file) toast(`Sauvegarde créée : ${file}`)
+                if (file) toast(t('Backup created: {file}', { file }))
               })
             }
           >
-            Exporter
+            {t('Export')}
           </Button>
         </Row>
       </Card>
-      <Card title="Sauvegardes périodiques">
-        <Switch name="periodicBackup" label="Activer" hint={settings.lastBackupAt ? `Dernière : ${formatDate(settings.lastBackupAt)}` : 'Choisissez aussi un dossier.'} />
-        <Folder name="periodicBackupDir" label="Dossier" fallback="Aucun dossier choisi" />
-        <Choice name="periodicBackupDays" label="Fréquence" options={[[1, 'Chaque jour'], [3, 'Tous les 3 jours'], [7, 'Chaque semaine'], [30, 'Chaque mois']]} />
-        <Choice name="periodicBackupKeep" label="Conserver" options={[[3, '3 sauvegardes'], [10, '10 sauvegardes'], [30, '30 sauvegardes'], [0, 'Toutes']]} />
+      <Card title={t('Periodic backups')}>
+        <Switch name="periodicBackup" label={t('Enable')} hint={settings.lastBackupAt ? t('Latest: {date}', { date: formatDate(settings.lastBackupAt) }) : t('Also choose a folder.')} />
+        <Folder name="periodicBackupDir" label={t('Folder')} fallback={t('No folder chosen')} />
+        <Choice name="periodicBackupDays" label={t('Frequency')} options={[[1, t('Every day')], [3, t('Every 3 days')], [7, t('Every week')], [30, t('Every month')]]} />
+        <Choice name="periodicBackupKeep" label={t('Keep')} options={[[3, t('3 backups')], [10, t('10 backups')], [30, t('30 backups')], [0, t('All|f')]]} />
       </Card>
     </>
   )
@@ -313,19 +323,19 @@ function Network() {
   return (
     <>
       <Card title="Proxy">
-        <Choice name="proxyType" label="Type" options={[['none', 'Aucun'], ['http', 'HTTP'], ['socks', 'SOCKS']]} />
+        <Choice name="proxyType" label="Type" options={[['none', t('None')], ['http', 'HTTP'], ['socks', 'SOCKS']]} />
         {settings.proxyType !== 'none' && (
           <>
-            <Text name="proxyAddress" label="Adresse" />
+            <Text name="proxyAddress" label={t('Address')} />
             <Text name="proxyPort" label="Port" />
-            <Text name="proxyUsername" label="Identifiant (facultatif)" />
-            <Text name="proxyPassword" label="Mot de passe" type="password" />
+            <Text name="proxyUsername" label={t('Username (optional)')} />
+            <Text name="proxyPassword" label={t('Password')} type="password" />
           </>
         )}
       </Card>
-      <Card title="Connexion">
-        <Choice name="doh" label="DNS over HTTPS" options={[['none', 'Désactivé'], ['google', 'Google'], ['cloudflare', 'Cloudflare'], ['adguard', 'AdGuard']]} />
-        <Switch name="ignoreSslErrors" label="Ignorer les erreurs SSL" hint="Dangereux : vos connexions peuvent être interceptées." />
+      <Card title={t('Connection')}>
+        <Choice name="doh" label="DNS over HTTPS" options={[['none', t('Disabled')], ['google', 'Google'], ['cloudflare', 'Cloudflare'], ['adguard', 'AdGuard']]} />
+        <Switch name="ignoreSslErrors" label={t('Ignore SSL errors')} hint={t('Dangerous: your connections can be intercepted.')} />
       </Card>
     </>
   )
@@ -340,53 +350,53 @@ function Privacy() {
 
   const confirm = useConfirm()
   const clear = async (target: ClearTarget, question?: string) => {
-    if (question && !(await confirm({ title: question, confirm: 'Effacer', danger: true }))) return
+    if (question && !(await confirm({ title: question, confirm: t('Clear'), danger: true }))) return
     run(async () => {
       await call('data.clear', target)
       info.reload()
-    }, 'Effacé')
+    }, t('Cleared'))
   }
   const item = (label: string, target: ClearTarget, hint?: string, question?: string) => (
     <Row label={label} hint={hint}>
       <Button small variant="danger" onClick={() => clear(target, question)}>
-        Effacer
+        {t('Clear')}
       </Button>
     </Row>
   )
 
   return (
     <>
-      <Card title="Protection">
+      <Card title={t('Protection')}>
         <form
           onSubmit={(e) => {
             e.preventDefault()
             run(async () => {
-              if (!(await call('app.setPassword', current, next))) return toast('Mot de passe actuel incorrect')
-              toast(next ? 'Mot de passe enregistré' : 'Protection retirée')
+              if (!(await call('app.setPassword', current, next))) return toast(t('Wrong current password'))
+              toast(next ? t('Password saved') : t('Protection removed'))
               setCurrent('')
               setNext('')
               info.reload()
             })
           }}
         >
-          <Row label="Mot de passe à l’ouverture" hint="Laissez le nouveau vide pour retirer la protection. Les données ne sont pas chiffrées.">
-            {info.data?.hasPassword && <Input type="password" placeholder="Actuel" value={current} onChange={(e) => setCurrent(e.target.value)} />}
-            <Input type="password" placeholder="Nouveau" value={next} onChange={(e) => setNext(e.target.value)} />
-            <Button type="submit">Valider</Button>
+          <Row label={t('Password on start-up')} hint={t('Leave the new one empty to remove protection. Data is not encrypted.')}>
+            {info.data?.hasPassword && <Input type="password" placeholder={t('Current')} value={current} onChange={(e) => setCurrent(e.target.value)} />}
+            <Input type="password" placeholder={t('New')} value={next} onChange={(e) => setNext(e.target.value)} />
+            <Button type="submit">{t('Confirm|validate')}</Button>
           </Row>
         </form>
-        {info.data && info.data.platform !== 'linux' && <Switch name="contentProtection" label="Bloquer les captures d’écran" />}
-        <Switch name="statsEnabled" label="Statistiques de lecture" />
+        {info.data && info.data.platform !== 'linux' && <Switch name="contentProtection" label={t('Block screenshots')} />}
+        <Switch name="statsEnabled" label={t('Reading statistics')} />
       </Card>
-      <Card title="Effacer des données">
-        {item('Historique de recherche', 'searchHistory')}
-        {item('Fil des nouveautés', 'updates')}
-        {item('Cache des couvertures', 'covers', info.data && formatBytes(info.data.cacheBytes.covers))}
-        {item('Cache des pages', 'pages', info.data && formatBytes(info.data.cacheBytes.pages))}
-        {item('Cookies', 'cookies', 'Vous serez déconnecté des sources.')}
-        {item('Données du navigateur intégré', 'browser')}
-        {item('Historique de lecture', 'history', undefined, 'Effacer tout l’historique de lecture ?')}
-        {item('Fiches inutilisées', 'database', 'Garde favoris, historique, signets et fichiers.')}
+      <Card title={t('Clear data')}>
+        {item(t('Search history'), 'searchHistory')}
+        {item(t('Updates feed'), 'updates')}
+        {item(t('Cover cache'), 'covers', info.data && formatBytes(info.data.cacheBytes.covers))}
+        {item(t('Page cache'), 'pages', info.data && formatBytes(info.data.cacheBytes.pages))}
+        {item('Cookies', 'cookies', t('You will be signed out of the sources.'))}
+        {item(t('Built-in browser data'), 'browser')}
+        {item(t('Reading history'), 'history', undefined, t('Clear the whole reading history?'))}
+        {item(t('Unused entries'), 'database', t('Keeps favourites, history, bookmarks and files.'))}
       </Card>
     </>
   )
@@ -397,26 +407,26 @@ function About() {
   const info = useQuery(() => call('app.info'), [])
   if (!info.data) return <Spinner />
   return (
-    <Card title="À propos">
-      <Row label="Kotatsu Desktop" hint={`Version ${info.data.version} · Sources ${info.data.parsersRevision || 'non démarrées'}`}>
+    <Card title={t('About')}>
+      <Row label="Kotatsu Desktop" hint={`${t('Version')} ${info.data.version} · ${t('Sources')} ${info.data.parsersRevision || t('not started')}`}>
         <span />
       </Row>
       {(
         [
-          ['data', 'Configuration et bibliothèque', info.data.dataDir],
-          ['backups', 'Sauvegardes', info.data.backupDir],
-          ['cache', 'Cache des images', info.data.cacheDir],
+          ['data', t('Configuration and library'), info.data.dataDir],
+          ['backups', t('Backups'), info.data.backupDir],
+          ['cache', t('Image cache'), info.data.cacheDir],
         ] as const
       ).map(([which, title, dir]) => (
         <Row key={which} label={title} hint={dir}>
           <Button small icon="folder" onClick={() => run(() => call('app.openFolder', which))}>
-            Ouvrir
+            {t('Open')}
           </Button>
         </Row>
       ))}
-      <Row label="Logiciel libre (GPL-3.0)" hint="Inspiré de Kotatsu-Redo. L’application n’héberge aucun contenu.">
+      <Row label={t('Free software (GPL-3.0)')} hint={t('Inspired by Kotatsu-Redo. The app hosts no content.')}>
         <Button small icon="external" onClick={() => run(() => call('app.openExternal', 'https://github.com/Kotatsu-Redo/Kotatsu-Redo'))}>
-          Projet d’origine
+          {t('Original project')}
         </Button>
       </Row>
     </Card>
@@ -429,8 +439,8 @@ function Tracking() {
   return (
     <>
       <p className="mb-5 px-1 text-muted">
-        Reliez vos mangas à AniList ou MyAnimeList : chaque chapitre terminé est reporté sur votre compte. Chaque service demande que vous créiez
-        gratuitement votre propre identifiant, une seule fois.
+        {t('Link your manga to AniList or MyAnimeList: each finished chapter is reported to your account.')}
+        {accounts.data.some((a) => !a.builtIn && !a.user) && ` ${t('MyAnimeList asks you to create your own free identifier, once.')}`}
       </p>
       {accounts.data.map((account) => (
         <AccountCard key={account.service} account={account} reload={accounts.reload} />
@@ -440,16 +450,16 @@ function Tracking() {
 }
 
 const SECTIONS = {
-  appearance: ['Apparence', 'palette', Appearance],
-  reader: ['Lecteur', 'book', ReaderSection],
-  tracking: ['Suivi', 'sync', Tracking],
+  appearance: ['Appearance', 'palette', Appearance],
+  reader: ['Reader', 'book', ReaderSection],
+  tracking: ['Tracking', 'sync', Tracking],
   sources: ['Sources', 'compass', SourcesSection],
-  discovery: ['Nouveautés', 'bell', Discovery],
-  downloads: ['Stockage', 'folder', Downloads],
-  backups: ['Sauvegardes', 'download', Backups],
-  network: ['Réseau', 'link', Network],
-  privacy: ['Confidentialité', 'lock', Privacy],
-  about: ['À propos', 'info', About],
+  discovery: ['Updates', 'bell', Discovery],
+  downloads: ['Storage', 'folder', Downloads],
+  backups: ['Backups', 'download', Backups],
+  network: ['Network', 'link', Network],
+  privacy: ['Privacy', 'lock', Privacy],
+  about: ['About', 'info', About],
 } as const satisfies Record<string, readonly [string, IconName, () => ReactNode]>
 
 type SectionKey = keyof typeof SECTIONS
@@ -460,15 +470,15 @@ export default function SettingsPage() {
   const Section = SECTIONS[section][2]
   const keys = Object.keys(SECTIONS) as SectionKey[]
   return (
-    <Page title="Réglages">
+    <Page title={t('Settings')}>
       <div className="mx-auto flex max-w-5xl flex-col gap-8 md:flex-row">
         {/* Sur une fenêtre étroite, la liste des rubriques devient une liste déroulante */}
         <Select
           className="w-full md:hidden"
-          label="Rubrique"
+          label={t('Section')}
           value={section}
           onChange={setSection}
-          options={keys.map((key) => ({ value: key, label: SECTIONS[key][0], icon: SECTIONS[key][1] }))}
+          options={keys.map((key) => ({ value: key, label: tx(SECTIONS[key][0]), icon: SECTIONS[key][1] }))}
         />
         <nav className="sticky top-6 hidden w-52 shrink-0 flex-col gap-0.5 self-start md:flex">
           {keys.map((key) => (
@@ -481,7 +491,7 @@ export default function SettingsPage() {
               }`}
             >
               <Icon name={SECTIONS[key][1]} size={17} />
-              {SECTIONS[key][0]}
+              {tx(SECTIONS[key][0])}
             </button>
           ))}
         </nav>

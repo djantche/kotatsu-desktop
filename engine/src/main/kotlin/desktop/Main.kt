@@ -57,13 +57,13 @@ fun classify(error: Throwable): JSONObject {
             is BrowserActionException -> return json
                 .put("type", "browser").put("url", e.url).put("source", e.source).put("message", e.message)
             is AuthRequiredException -> return json
-                .put("type", "auth").put("source", e.source.name).put("message", "Connexion requise")
+                .put("type", "auth").put("source", e.source.name).put("message", "Sign-in required")
             is TooManyRequestExceptions -> return json
-                .put("type", "rate_limit").put("message", "Trop de requêtes, réessayez dans un moment")
-            is NotFoundException -> return json.put("type", "not_found").put("message", "Contenu introuvable")
+                .put("type", "rate_limit").put("message", "Too many requests, try again in a moment")
+            is NotFoundException -> return json.put("type", "not_found").put("message", "Content not found")
             is ContentUnavailableException -> return json.put("type", "unavailable")
-            is UnknownHostException -> return json.put("type", "network").put("message", "Hôte introuvable : ${e.message}")
-            is SocketTimeoutException -> return json.put("type", "network").put("message", "Le serveur ne répond pas")
+            is UnknownHostException -> return json.put("type", "network").put("message", "Host not found: ${e.message}")
+            is SocketTimeoutException -> return json.put("type", "network").put("message", "The server is not responding")
         }
     }
     return json.put("type", "error")
@@ -107,7 +107,7 @@ fun main() {
         }
         scope.launch {
             val result = try {
-                Result.success(checkNotNull(api) { "Moteur non initialisé" }.call(method, params))
+                Result.success(checkNotNull(api) { "Engine not initialised" }.call(method, params))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {

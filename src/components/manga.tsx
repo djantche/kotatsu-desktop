@@ -5,12 +5,13 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { ListMode, Manga, MangaItem } from '../../shared/types'
 import { call, useQuery } from '@/lib/api'
-import { coverSrc, label, mangaHref, plainText, thumbSrc } from '@/lib/format'
+import { coverSrc, label, mangaHref, localize, plainText, thumbSrc } from '@/lib/format'
 import { DownloadDialog } from './downloads'
 import { Icon } from './icons'
 import { useSourceTitle } from './source'
 import { useAction, useReader, useSettings } from './shell'
 import { Button, Checkbox, IconButton, Input, MenuList, Modal, Select, Slider, Spinner, type MenuItem } from './ui'
+import { t, tn } from '../../shared/i18n'
 
 export function Cover({ manga, className = '' }: { manga: Pick<Manga, 'coverUrl' | 'source' | 'title'>; className?: string }) {
   const src = coverSrc(manga)
@@ -80,11 +81,11 @@ export function FavouriteModal({ mangaIds, onClose }: { mangaIds: string[]; onCl
 
   return (
     <Modal
-      title="Ranger dans les favoris"
+      title={t('Add to favourites|title')}
       onClose={onClose}
       footer={
         <Button variant="primary" onClick={save} disabled={!selected}>
-          Enregistrer
+          {t('Save')}
         </Button>
       }
     >
@@ -110,9 +111,9 @@ export function FavouriteModal({ mangaIds, onClose }: { mangaIds: string[]; onCl
               if (title.trim()) run(create)
             }}
           >
-            <Input className="min-w-0 flex-1" placeholder="Nouvelle catégorie" value={title} onChange={(e) => setTitle(e.target.value)} />
+            <Input className="min-w-0 flex-1" placeholder={t('New category')} value={title} onChange={(e) => setTitle(e.target.value)} />
             <Button type="submit" icon="plus" disabled={!title.trim()}>
-              Créer
+              {t('Create')}
             </Button>
           </form>
         </div>
@@ -140,17 +141,17 @@ export function RenameModal({ manga, onClose }: { manga: Pick<MangaItem, 'id' | 
     })
   return (
     <Modal
-      title="Renommer"
+      title={t('Rename')}
       onClose={onClose}
       footer={
         <>
           {manga.originalTitle && (
             <Button variant="ghost" icon="undo" onClick={() => rename(null)}>
-              Titre d’origine
+              {t('Original title')}
             </Button>
           )}
           <Button variant="primary" disabled={!title.trim()} onClick={() => rename(title)}>
-            Enregistrer
+            {t('Save')}
           </Button>
         </>
       }
@@ -164,8 +165,8 @@ export function RenameModal({ manga, onClose }: { manga: Pick<MangaItem, 'id' | 
         <Input autoFocus className="w-full" value={title} onFocus={(e) => e.target.select()} onChange={(e) => setTitle(e.target.value)} />
       </form>
       <p className="mt-3 text-xs text-muted">
-        Le nouveau nom ne vaut que dans l’application : vos fichiers et dossiers ne sont pas touchés.
-        {manga.originalTitle && <span className="selectable mt-1 block">Titre d’origine : {manga.originalTitle}</span>}
+        {t('The new name only applies inside the app: your files and folders are not touched.')}
+        {manga.originalTitle && <span className="selectable mt-1 block">{t('Original title')}: {manga.originalTitle}</span>}
       </p>
     </Modal>
   )
@@ -211,15 +212,15 @@ function useCardMenu(extra?: CollectionProps['menu']) {
           <MenuList
             onDone={() => setOpen(null)}
             items={[
-              { label: 'Lire', icon: 'play', onSelect: () => run(() => resume(open.manga)) },
-              { label: 'Favoris…', icon: 'heart', onSelect: () => setFavourite(open.manga.id) },
-              { label: 'Marquer comme lu', icon: 'check', onSelect: () => run(() => call('history.markRead', open.manga.id)) },
-              { label: 'Renommer…', icon: 'edit', onSelect: () => setRenaming(open.manga) },
+              { label: t('Read'), icon: 'play', onSelect: () => run(() => resume(open.manga)) },
+              { label: t('Favourites…'), icon: 'heart', onSelect: () => setFavourite(open.manga.id) },
+              { label: t('Mark as read'), icon: 'check', onSelect: () => run(() => call('history.markRead', open.manga.id)) },
+              { label: t('Rename…'), icon: 'edit', onSelect: () => setRenaming(open.manga) },
               ...(open.manga.source !== 'LOCAL'
-                ? [{ label: 'Télécharger…', icon: 'download' as const, onSelect: () => setDownloading(open.manga.id) }]
+                ? [{ label: t('Download…'), icon: 'download' as const, onSelect: () => setDownloading(open.manga.id) }]
                 : []),
               ...(open.manga.publicUrl
-                ? [{ label: 'Ouvrir le site', icon: 'external' as const, onSelect: () => run(() => call('app.openExternal', open.manga.publicUrl)) }]
+                ? [{ label: t('Open the site'), icon: 'external' as const, onSelect: () => run(() => call('app.openExternal', open.manga.publicUrl)) }]
                 : []),
               ...(extra?.(open.manga) ?? []),
             ]}
@@ -242,7 +243,7 @@ function Badges({ manga }: { manga: MangaItem }) {
   const { settings } = useSettings()
   if (manga.missing) {
     return (
-      <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/55 p-2 text-center text-xs font-bold text-white" title="Fichiers introuvables">
+      <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/55 p-2 text-center text-xs font-bold text-white" title={t('Files not found')}>
         <Icon name="warning" size={22} />
       </div>
     )
@@ -287,8 +288,8 @@ function Pill({ children, tone = 'bg-softer text-muted' }: { children: ReactNode
 
 function chapterSummary(manga: MangaItem): string {
   const parts = []
-  if (manga.chapterCount > 0) parts.push(`${manga.chapterCount} chapitre${manga.chapterCount > 1 ? 's' : ''}`)
-  if (manga.source !== 'LOCAL' && manga.downloadedCount > 0) parts.push(`${manga.downloadedCount} hors ligne`)
+  if (manga.chapterCount > 0) parts.push(tn(manga.chapterCount, '{n} chapter', '{n} chapters'))
+  if (manga.source !== 'LOCAL' && manga.downloadedCount > 0) parts.push(t('{n} offline', { n: manga.downloadedCount }))
   return parts.join(' · ')
 }
 
@@ -320,8 +321,8 @@ function DetailedCard({ manga, source, onContextMenu }: { manga: MangaItem; sour
         <div className="mt-2 flex flex-wrap gap-1">
           {manga.state && <Pill tone={STATE_TONES[manga.state]}>{label(manga.state)}</Pill>}
           {manga.contentRating === 'ADULT' && <Pill tone="bg-red-500/12 text-red-500">18+</Pill>}
-          {manga.newChapters > 0 && <Pill tone="bg-accent text-white">+{manga.newChapters} nouveau{manga.newChapters > 1 && 'x'}</Pill>}
-          {manga.missing && <Pill tone="bg-amber-500/14 text-amber-600">Fichiers introuvables</Pill>}
+          {manga.newChapters > 0 && <Pill tone="bg-accent text-white">+{manga.newChapters} {tn(manga.newChapters, 'new|one', 'new|many')}</Pill>}
+          {manga.missing && <Pill tone="bg-amber-500/14 text-amber-600">{t('Files not found')}</Pill>}
         </div>
         {manga.tags.length > 0 && (
           <div className="mt-1.5 flex flex-wrap gap-1">
@@ -337,7 +338,7 @@ function DetailedCard({ manga, source, onContextMenu }: { manga: MangaItem; sour
         <div className="mt-auto pt-3">
           <div className="mb-1.5 flex justify-between gap-2 text-[11px] font-bold text-muted">
             <span className="truncate">{chapterSummary(manga)}</span>
-            <span className="shrink-0">{manga.percent < 0 ? 'Pas commencé' : percent >= 100 ? 'Terminé' : `Lu à ${percent} %`}</span>
+            <span className="shrink-0">{manga.percent < 0 ? t('Not started') : percent >= 100 ? t('Completed') : t('{percent}% read', { percent })}</span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-softer">
             <div className="h-full rounded-full bg-accent" style={{ width: `${percent}%` }} />
@@ -438,10 +439,10 @@ export function MangaCollection({ items, caption, menu, mode, showSource }: Coll
 }
 
 export const VIEWS = [
-  { value: 'grid', label: 'Grille', icon: 'grid' },
-  { value: 'covers', label: 'Couvertures', icon: 'page' },
-  { value: 'detailed', label: 'Cartes détaillées', icon: 'layers' },
-  { value: 'list', label: 'Liste', icon: 'list' },
+  { value: 'grid', label: 'Grid', icon: 'grid' },
+  { value: 'covers', label: 'Covers', icon: 'page' },
+  { value: 'detailed', label: 'Detailed cards', icon: 'layers' },
+  { value: 'list', label: 'List', icon: 'list' },
 ] as const satisfies readonly { value: ListMode; label: string; icon: string }[]
 
 export function ViewSwitch() {
@@ -450,7 +451,7 @@ export function ViewSwitch() {
     <>
       {(settings.listMode === 'grid' || settings.listMode === 'covers') && (
         <Slider
-          label="Taille des couvertures"
+          label={t('Cover size')}
           min={110}
           max={260}
           step={10}
@@ -460,7 +461,7 @@ export function ViewSwitch() {
           className="w-24"
         />
       )}
-      <Select label="Présentation" align="end" value={settings.listMode} onChange={(listMode) => update({ listMode })} options={[...VIEWS]} />
+      <Select label={t('Layout')} align="end" value={settings.listMode} onChange={(listMode) => update({ listMode })} options={localize(VIEWS)} />
     </>
   )
 }

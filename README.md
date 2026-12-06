@@ -16,8 +16,6 @@
 
 Kotatsu Desktop is the desktop version of **[Kotatsu-Redo](https://github.com/Kotatsu-Redo/Kotatsu-Redo)**, the Android app by [@Kotatsu-Redo](https://github.com/Kotatsu-Redo). Many thanks to the whole team.
 
-The interface is currently available in French only.
-
 ## Features
 
 - Read manga, manhwa and webtoons online from 900+ sources
@@ -27,10 +25,13 @@ The interface is currently available in French only.
 - Library with favourites, history and new chapter notifications
 - AniList and MyAnimeList tracking
 - Import of your Kotatsu backup from Android
+- Interface in English and French, following the language of your computer
 
 ## AniList and MyAnimeList
 
-Each service requires your own free client ID, created once. The tracking section of the settings links to the creation page and gives the redirect address to paste there (on MyAnimeList, choose the type “other”). Then enter your client ID and sign in.
+For AniList, just sign in from the tracking section of the settings.
+
+MyAnimeList requires your own free client ID, created once. The same section links to the creation page and gives the redirect address to paste there (choose the type “other”). Then enter your client ID and sign in.
 
 ## Coming from your phone
 

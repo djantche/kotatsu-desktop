@@ -1,4 +1,5 @@
 import type { Chapter } from '../shared/types'
+import { t } from '../shared/i18n.ts'
 
 /** Nom de fichier valide sur Linux, Windows et macOS. */
 export function safeName(value: string, fallback = 'sans-titre'): string {
@@ -31,8 +32,8 @@ export function cleanTitle(name: string): string {
 export function chapterLabel(chapter: Chapter): string {
   if (chapter.title) return chapter.title
   const parts = []
-  if (chapter.volume > 0) parts.push(`Vol. ${chapter.volume}`)
-  parts.push(chapter.number > 0 ? `Chapitre ${Number(chapter.number.toFixed(2))}` : 'Chapitre')
+  if (chapter.volume > 0) parts.push(t('Vol. {n}', { n: chapter.volume }))
+  parts.push(chapter.number > 0 ? t('Chapter {n}', { n: Number(chapter.number.toFixed(2)) }) : t('Chapter'))
   return parts.join(' ')
 }
 

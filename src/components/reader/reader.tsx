@@ -11,7 +11,10 @@ import { ChapterList, Drawer, GoToPage, MODES, ReaderOptions, SCALES, ShortcutsH
 import { useAction, useSettings, useToast } from '@/components/shell'
 import { Button, ErrorView, IconButton, Select, Slider, Spinner } from '@/components/ui'
 import { call, toAppError, useEvent, useQuery } from '@/lib/api'
-import { chapterTitle } from '@/lib/format'
+import { chapterTitle, localize } from '@/lib/format'
+import { isWide, measure } from '@/lib/page-shape'
+import { spreadsOf } from '@/lib/spreads'
+import { getLocale, t, tx } from '../../../shared/i18n'
 
 export interface ReaderTarget {
   manga: string
@@ -33,7 +36,7 @@ function ReaderLoader(props: Start) {
       <div className="h-full overflow-auto bg-frame">
         <ErrorView error={details.error} onRetry={details.reload} />
         <Button className="mx-auto flex" onClick={props.onClose}>
-          Fermer
+          {t('Close')}
         </Button>
       </div>
     )
@@ -59,15 +62,6 @@ const BACKGROUNDS = {
 
 const cssFilter = (f: ColorFilter) =>
   `brightness(${1 + f.brightness}) contrast(${1 + f.contrast}) invert(${f.inverted ? 1 : 0}) grayscale(${f.grayscale ? 1 : 0}) sepia(${f.book ? 0.45 : 0})`
-
-/** Pages affichées ensemble : une, ou deux (la couverture seule si demandé). */
-function spreadsOf(count: number, double: boolean, singleCover: boolean): number[][] {
-  if (!double) return Array.from({ length: count }, (_, i) => [i])
-  const first = singleCover ? 1 : 0
-  const spreads = first && count ? [[0]] : []
-  for (let i = first; i < count; i += 2) spreads.push(i + 1 < count ? [i, i + 1] : [i])
-  return spreads
-}
 
 const cycle = <T,>(list: readonly T[], current: T, delta = 1) => list[(list.indexOf(current) + delta + list.length) % list.length]
 
@@ -120,10 +114,23 @@ function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, 
   const images = useRef<(HTMLDivElement | null)[]>([])
   const restoring = useRef(false)
 
-  const spreads = spreadsOf(pages?.length ?? 0, settings.doublePage && !webtoon && effectiveMode !== 'vertical', settings.singleCover)
+  const double = settings.doublePage && !webtoon && effectiveMode !== 'vertical'
+  const smart = double && settings.wideAlone
+  const wide = new Set(smart ? pages?.flatMap((p, i) => (isWide(p.src) ? [i] : [])) : [])
+  const spreads = spreadsOf(pages?.length ?? 0, double, settings.singleCover, wide)
   const spreadIndex = Math.max(0, spreads.findIndex((s) => s.includes(page)))
   const spread = spreads[spreadIndex] ?? []
-  const lastVisible = webtoon ? page : (spread.at(-1) ?? page)
+  // Tant que la forme des pages voisines est inconnue, rien ne dit lesquelles vont ensemble
+  const settled = !smart || !pages || pages.slice(Math.max(0, page - 1), page + 2).every((p) => isWide(p.src) !== undefined)
+  const lastVisible = webtoon || !settled ? page : (spread.at(-1) ?? page)
+  const [, setMeasured] = useState(0)
+
+  useEffect(() => {
+    if (!smart || !pages) return
+    for (const p of pages.slice(Math.max(0, page - 4), page + 1 + Math.max(settings.preloadPages, 3))) {
+      if (isWide(p.src) === undefined) void measure(p.src).then(() => setMeasured((n) => n + 1))
+    }
+  }, [pages, page, smart, settings.preloadPages])
 
   useEffect(() => {
     const element = viewport.current
@@ -205,7 +212,7 @@ function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, 
   const stepChapter = (delta: number, at = 0) => {
     const next = branch[chapterIndex + delta]
     if (next) openChapter(next.id, at)
-    else toast(delta > 0 ? 'C’était le dernier chapitre.' : 'C’est le premier chapitre.')
+    else toast(delta > 0 ? t('That was the last chapter.') : t('This is the first chapter.'))
   }
 
   const goTo = (index: number) => {
@@ -284,7 +291,7 @@ function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, 
         else next.delete(`${chapterId}:${page}`)
         return next
       })
-      toast(added ? 'Page marquée' : 'Signet retiré')
+      toast(added ? t('Page bookmarked') : t('Bookmark removed'))
     })
   }
 
@@ -293,7 +300,7 @@ function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, 
     if (!current) return
     run(async () => {
       const file = await call('reader.savePage', current.src, `${manga.title} - ${chapter ? chapterTitle(chapter) : ''} - ${page + 1}`)
-      if (file) toast(`Enregistrée : ${file}`)
+      if (file) toast(t('Saved: {file}', { file }))
     })
   }
 
@@ -342,9 +349,9 @@ function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, 
       // Une fenêtre cachée ou laissée à l'abandon ne compte pas
       if (document.visibilityState === 'visible' && Date.now() - activity.current.last < 120_000) activity.current.ms += 5000
       if (activity.current.ms >= 30_000) flush()
-      setClock(new Date().toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' }))
+      setClock(new Date().toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' }))
     }, 5000)
-    setClock(new Date().toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' }))
+    setClock(new Date().toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' }))
     return () => {
       clearInterval(timer)
       flush()
@@ -372,7 +379,7 @@ function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, 
     setFlash(true)
     const timer = setTimeout(() => setFlash(false), settings.einkFlashMs)
     return () => clearTimeout(timer)
-  }, [spreadIndex, chapterId])
+  }, [spread[0], chapterId])
 
   const latestTurn = useRef(turn)
   latestTurn.current = turn
@@ -547,14 +554,14 @@ function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, 
       m: () => {
         const next = cycle(MODES.map((m) => m.value), effectiveMode)
         setMode(next)
-        toast(`Mode : ${MODES.find((m) => m.value === next)!.label}`)
+        toast(`${t('Reading mode')}: ${tx(MODES.find((m) => m.value === next)!.label as string)}`)
       },
       d: () => update({ doublePage: !settings.doublePage }),
       x: () => update({ singleCover: !settings.singleCover }),
       a: () => {
         const next = cycle(SCALES.map((s) => s.value), settings.scaleMode)
         update({ scaleMode: next })
-        toast(`Ajustement : ${SCALES.find((s) => s.value === next)!.label}`)
+        toast(`${t('Fit')}: ${tx(SCALES.find((s) => s.value === next)!.label as string)}`)
       },
       r: () => rotate(e.shiftKey ? -90 : 90),
       l: toggleLoupe,
@@ -613,7 +620,7 @@ function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, 
         ? 'max-w-none'
         : scale === 'fit-height'
           ? 'h-full w-auto max-w-none'
-          : `h-full min-w-0 object-contain ${spread.length > 1 ? 'max-w-[50%]' : 'w-full'}`
+          : 'h-full min-w-0 object-contain w-full'
   const glass = 'pointer-events-auto rounded-2xl border border-white/10 bg-neutral-900/80 text-white shadow-float backdrop-blur-xl'
   const bar = 'text-white/75 hover:bg-white/10 hover:text-white'
   const barActive = '!bg-white/15 !text-white'
@@ -636,12 +643,12 @@ function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, 
           <div className="flex min-h-full items-center justify-center" onClick={(e) => e.stopPropagation()}>
             <ErrorView error={error} onRetry={() => setAttempt((n) => n + 1)} />
           </div>
-        ) : !pages ? (
+        ) : !pages || !settled ? (
           <div className="flex h-full items-center justify-center">
             <Spinner />
           </div>
         ) : pages.length === 0 ? (
-          <p className="flex h-full items-center justify-center font-semibold">Ce chapitre ne contient aucune page.</p>
+          <p className="flex h-full items-center justify-center font-semibold">{t('This chapter has no pages.')}</p>
         ) : webtoon ? (
           <div
             className={`mx-auto flex flex-col items-center ${settings.webtoonGaps ? 'gap-4' : ''}`}
@@ -667,10 +674,10 @@ function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, 
               </div>
             ))}
             <div className="flex w-full flex-col items-center gap-3 py-16" onClick={(e) => e.stopPropagation()}>
-              <p className="font-bold">Fin du chapitre</p>
+              <p className="font-bold">{t('End of chapter')}</p>
               {branch[chapterIndex + 1] && (
                 <Button variant="primary" icon="skipForward" onClick={() => stepChapter(1)}>
-                  Chapitre suivant
+                  {t('Next chapter')}
                 </Button>
               )}
             </div>
@@ -678,7 +685,7 @@ function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, 
         ) : (
           <div style={turned}>
             <div
-              key={settings.pageAnimation ? `${chapterId}-${spreadIndex}` : 'static'}
+              key={settings.pageAnimation ? `${chapterId}-${spread[0]}` : 'static'}
               className={`mx-auto flex items-center justify-center ${reversed ? 'flex-row-reverse' : ''}`}
               style={{
                 ...(sideways ? { width: '100%', height: '100%' } : sized),
@@ -686,15 +693,29 @@ function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, 
                 ['--from' as string]: `${direction * (reversed ? -28 : 28)}px`,
               }}
             >
-              {spread.map((i) => (
-                <PageImage
-                  key={`${chapterId}-${i}`}
-                  src={pages[i].src}
-                  cropping={settings.cropPages}
-                  className={sideways ? `h-full min-w-0 object-contain ${spread.length > 1 ? 'max-w-[50%]' : 'w-full'}` : imageClass}
-                  placeholder="h-full w-full min-h-[60vh]"
-                />
-              ))}
+              {spread.map((i, position) => {
+                const pair = spread.length > 1
+                // En page entière, chaque page d'une paire a d'emblée sa moitié : celle qui charge encore
+                // ne pousse pas l'autre sur le côté
+                const halves = pair && (sideways || scale === 'fit-center')
+                const page = (
+                  <PageImage
+                    key={`${chapterId}-${i}`}
+                    src={pages[i].src}
+                    cropping={settings.cropPages}
+                    className={halves ? 'h-full max-w-full min-w-0 object-contain' : sideways ? 'h-full w-full min-w-0 object-contain' : imageClass}
+                    placeholder={pair && !halves ? 'h-full min-h-[60vh] w-1/2 shrink-0' : 'h-full min-h-[60vh] w-full'}
+                  />
+                )
+                if (!halves) return page
+                // Les deux pages se rejoignent à la reliure
+                const left = (position === 0) !== reversed
+                return (
+                  <div key={`${chapterId}-${i}`} className={`flex h-full min-w-0 flex-1 basis-0 items-center ${left ? 'justify-end' : 'justify-start'}`}>
+                    {page}
+                  </div>
+                )
+              })}
             </div>
           </div>
         )}
@@ -716,50 +737,50 @@ function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, 
         <>
           <header className="animate-fade pointer-events-none absolute inset-x-3 top-3 z-20 flex">
             <div className={`${glass} flex w-full items-center gap-0.5 p-1.5`}>
-              <IconButton icon="close" label="Fermer le lecteur (Échap)" className={bar} onClick={onClose} />
+              <IconButton icon="close" label={t('Close the reader (Esc)')} className={bar} onClick={onClose} />
               <div className="min-w-0 flex-1 px-2 py-0.5">
                 <p className="truncate text-sm font-bold">{manga.title}</p>
                 <p className="truncate text-xs text-white/60">
                   {chapter && chapterTitle(chapter)}
                   {branch.length > 1 && ` · ${chapterIndex + 1}/${branch.length}`}
-                  {incognito && ' · navigation privée'}
+                  {incognito && t(' · incognito')}
                 </p>
               </div>
               <div className="hidden items-center gap-1 pr-1 md:flex">
                 <Select
                   small
                   align="end"
-                  label="Mode de lecture (M)"
+                  label={t('Reading mode (M)')}
                   className="!border-white/10 !bg-white/5 !text-white hover:!bg-white/10"
                   value={effectiveMode}
-                  options={MODES}
+                  options={localize(MODES)}
                   onChange={setMode}
                 />
                 {!webtoon && (
                   <Select
                     small
                     align="end"
-                    label="Ajustement (A)"
+                    label={t('Fit (A)')}
                     className="!border-white/10 !bg-white/5 !text-white hover:!bg-white/10"
                     value={settings.scaleMode}
-                    options={SCALES}
+                    options={localize(SCALES)}
                     onChange={(scaleMode) => update({ scaleMode })}
                   />
                 )}
               </div>
               {!webtoon && effectiveMode !== 'vertical' && (
-                <IconButton icon="book" label="Double page (D)" className={`${bar} ${settings.doublePage ? barActive : ''}`} onClick={() => update({ doublePage: !settings.doublePage })} />
+                <IconButton icon="book" label={t('Double page (D)')} className={`${bar} ${settings.doublePage ? barActive : ''}`} onClick={() => update({ doublePage: !settings.doublePage })} />
               )}
               <span className="mx-1 hidden h-6 w-px bg-white/15 sm:block" />
-              <IconButton icon="list" label="Chapitres (C)" className={`${bar} ${panel === 'chapters' ? barActive : ''}`} onClick={() => togglePanel('chapters')} />
-              <IconButton icon="grid" label="Vignettes (T)" className={`${bar} hidden sm:inline-flex`} onClick={() => toggleOverlay('thumbs')} />
-              <IconButton icon="bookmark" label="Signet (B)" filled={bookmarked} className={`${bar} ${bookmarked ? barActive : ''}`} onClick={toggleBookmark} />
-              <IconButton icon="loupe" label="Loupe (L)" className={`${bar} hidden sm:inline-flex ${loupe ? barActive : ''}`} onClick={toggleLoupe} />
-              <IconButton icon={autoScroll ? 'pause' : 'play'} label="Défilement automatique (S)" className={`${bar} hidden sm:inline-flex ${autoScroll ? barActive : ''}`} onClick={() => setAutoScroll(!autoScroll)} />
-              <IconButton icon="image" label="Enregistrer la page (Ctrl+S)" className={`${bar} hidden lg:inline-flex`} onClick={savePage} />
-              <IconButton icon={fullscreen ? 'shrink' : 'expand'} label="Plein écran (F)" className={bar} onClick={toggleFullscreen} />
-              <IconButton icon="keyboard" label="Raccourcis (?)" className={`${bar} hidden md:inline-flex`} onClick={() => toggleOverlay('help')} />
-              <IconButton icon="settings" label="Réglages du lecteur (O)" className={`${bar} ${panel === 'options' ? barActive : ''}`} onClick={() => togglePanel('options')} />
+              <IconButton icon="list" label={t('Chapters (C)')} className={`${bar} ${panel === 'chapters' ? barActive : ''}`} onClick={() => togglePanel('chapters')} />
+              <IconButton icon="grid" label={t('Thumbnails (T)')} className={`${bar} hidden sm:inline-flex`} onClick={() => toggleOverlay('thumbs')} />
+              <IconButton icon="bookmark" label={t('Bookmark (B)')} filled={bookmarked} className={`${bar} ${bookmarked ? barActive : ''}`} onClick={toggleBookmark} />
+              <IconButton icon="loupe" label={t('Magnifier (L)')} className={`${bar} hidden sm:inline-flex ${loupe ? barActive : ''}`} onClick={toggleLoupe} />
+              <IconButton icon={autoScroll ? 'pause' : 'play'} label={t('Auto-scroll (S)')} className={`${bar} hidden sm:inline-flex ${autoScroll ? barActive : ''}`} onClick={() => setAutoScroll(!autoScroll)} />
+              <IconButton icon="image" label={t('Save the page (Ctrl+S)')} className={`${bar} hidden lg:inline-flex`} onClick={savePage} />
+              <IconButton icon={fullscreen ? 'shrink' : 'expand'} label={t('Full screen (F)')} className={bar} onClick={toggleFullscreen} />
+              <IconButton icon="keyboard" label={t('Shortcuts (?)')} className={`${bar} hidden md:inline-flex`} onClick={() => toggleOverlay('help')} />
+              <IconButton icon="settings" label={t('Reader settings (O)')} className={`${bar} ${panel === 'options' ? barActive : ''}`} onClick={() => togglePanel('options')} />
             </div>
           </header>
           {pages && pages.length > 0 && !panel && (
@@ -767,14 +788,14 @@ function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, 
               <div className={`${glass} flex w-full max-w-3xl items-center gap-1 p-1.5`}>
                 <IconButton
                   icon={reversed ? 'skipForward' : 'skipBack'}
-                  label="Chapitre précédent (P)"
+                  label={t('Previous chapter (P)')}
                   className={`${bar} ${reversed ? 'order-last' : ''}`}
                   disabled={chapterIndex <= 0}
                   onClick={() => stepChapter(-1)}
                 />
                 <button
                   type="button"
-                  title="Aller à la page (G)"
+                  title={t('Go to page (G)')}
                   onClick={() => toggleOverlay('goto')}
                   className="h-8 min-w-14 rounded-lg px-2 text-xs font-bold tabular-nums hover:bg-white/10"
                 >
@@ -782,13 +803,13 @@ function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, 
                   <span className="text-white/50"> / {pages.length}</span>
                 </button>
                 <Slider
-                  label="Page"
+                  label={t('Page')}
                   className="mx-2 min-w-0 flex-1 [&>div:first-child]:bg-white/15"
                   reversed={reversed}
                   min={0}
                   max={pages.length - 1}
                   value={page}
-                  format={(v) => `Page ${v + 1}`}
+                  format={(v) => `${t('Page')} ${v + 1}`}
                   preview={(v) => (
                     <Thumb key={v} src={pages[v].src} width={90} className="mb-1 h-32 w-[90px] rounded-md bg-black/30 object-cover" />
                   )}
@@ -799,18 +820,18 @@ function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, 
                 />
                 <IconButton
                   icon={reversed ? 'skipBack' : 'skipForward'}
-                  label="Chapitre suivant (N)"
+                  label={t('Next chapter (N)')}
                   className={`${bar} ${reversed ? '-order-1' : ''}`}
                   disabled={chapterIndex >= branch.length - 1}
                   onClick={() => stepChapter(1)}
                 />
                 {settings.zoomButtons && (
                   <span className="order-last flex items-center border-l border-white/15 pl-1">
-                    <IconButton icon="minus" label="Réduire (−)" className={bar} onClick={() => setZoom((z) => Math.max(0.5, z / 1.2))} />
-                    <button type="button" title="Taille normale (0)" onClick={() => setZoom(1)} className="w-11 text-center text-xs font-bold tabular-nums hover:text-white">
+                    <IconButton icon="minus" label={t('Zoom out (−)')} className={bar} onClick={() => setZoom((z) => Math.max(0.5, z / 1.2))} />
+                    <button type="button" title={t('Normal size (0)')} onClick={() => setZoom(1)} className="w-11 text-center text-xs font-bold tabular-nums hover:text-white">
                       {Math.round(zoom * 100)}%
                     </button>
-                    <IconButton icon="plus" label="Agrandir (+)" className={bar} onClick={() => setZoom((z) => Math.min(4, z * 1.2))} />
+                    <IconButton icon="plus" label={t('Zoom in (+)')} className={bar} onClick={() => setZoom((z) => Math.min(4, z * 1.2))} />
                   </span>
                 )}
               </div>
@@ -823,7 +844,7 @@ function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, 
         <div className="pointer-events-none absolute inset-x-0 bottom-2 z-10 flex justify-center">
           {settings.infoBar ? (
             <p className={`rounded-full px-3 py-1 text-xs font-bold text-white tabular-nums ${settings.infoBarTransparent ? 'bg-black/45' : 'bg-black'}`}>
-              Ch. {chapterIndex + 1}/{branch.length} · {page + 1}/{pages.length} · {Math.round(percent() * 100)} % · {clock}
+              {t('Ch.')} {chapterIndex + 1}/{branch.length} · {page + 1}/{pages.length} · {Math.round(percent() * 100)} % · {clock}
             </p>
           ) : (
             settings.pageNumbers && !webtoon && <p className="rounded-full bg-black/45 px-3 py-1 text-xs font-bold text-white">{page + 1}</p>
@@ -833,14 +854,14 @@ function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, 
 
       {panel === 'chapters' && (
         <div className="absolute inset-y-0 left-0 z-30 w-full max-w-[384px] pt-16">
-          <Drawer title="Chapitres" icon="list" side="left" onClose={() => setPanel(null)}>
+          <Drawer title={t('Chapters')} icon="list" side="left" onClose={() => setPanel(null)}>
             <ChapterList chapters={branch} current={chapterId} downloaded={details.downloaded} readUntil={readUntil} onSelect={(next) => openChapter(next)} />
           </Drawer>
         </div>
       )}
       {panel === 'options' && (
         <div className="absolute inset-y-0 right-0 z-30 w-full max-w-[384px] pt-16">
-          <Drawer title="Réglages du lecteur" icon="settings" side="right" onClose={() => setPanel(null)}>
+          <Drawer title={t('Reader settings')} icon="settings" side="right" onClose={() => setPanel(null)}>
             <ReaderOptions
               settings={settings}
               update={update}
@@ -880,7 +901,7 @@ function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, 
       {overlay === 'help' && <ShortcutsHelp onClose={() => setOverlay(null)} />}
       {loupe && !lens && controls && (
         <p className="pointer-events-none absolute top-20 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/70 px-4 py-2 text-xs font-bold text-white">
-          <Icon name="loupe" size={14} /> Survolez la page · molette : grossissement · Maj + molette : taille · L pour fermer
+          <Icon name="loupe" size={14} />{' '}{t('Hover the page · wheel: magnification · Shift + wheel: size · L to close')}
         </p>
       )}
     </div>

@@ -1,6 +1,8 @@
 // Contrat entre le processus principal d'Electron et l'interface.
 // Les identifiants 64 bits des parsers sont des chaînes : un number JavaScript les arrondirait.
 
+import type { Language, Locale } from './i18n.ts'
+
 export interface Tag {
   title: string
   key: string
@@ -236,6 +238,8 @@ export interface ColorFilter {
 }
 
 export interface Settings {
+  /** Langue de l'interface ; « system » suit celle du PC, l'anglais en repli */
+  language: Language
   theme: 'system' | 'light' | 'dark'
   amoled: boolean
   accent: string
@@ -258,6 +262,8 @@ export interface Settings {
 
   readerMode: ReaderMode
   doublePage: boolean
+  /** En double page, une page plus large que haute reste seule */
+  wideAlone: boolean
   /** En double page, la première page reste seule (couverture) */
   singleCover: boolean
   /** Diamètre de la loupe en pixels, et son grossissement */
@@ -324,6 +330,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  language: 'system',
   theme: 'system',
   amoled: false,
   accent: '#6d5cf0',
@@ -344,6 +351,7 @@ export const DEFAULT_SETTINGS: Settings = {
 
   readerMode: 'standard',
   doublePage: false,
+  wideAlone: true,
   singleCover: true,
   loupeSize: 480,
   loupeZoom: 2.5,
@@ -486,6 +494,8 @@ export interface TrackerUser {
 
 export interface TrackerAccount {
   service: TrackerService
+  /** L'application a son propre identifiant : il ne reste qu'à se connecter */
+  builtIn: boolean
   clientId: string
   /** null : non connecté */
   user: TrackerUser | null
@@ -628,6 +638,7 @@ export interface Api {
   'app.setPassword'(current: string, next: string): boolean
   'app.unlock'(password: string): boolean
   'app.locked'(): boolean
+  'app.locale'(): Locale
   'browser.resolve'(error: AppError): boolean
   'browser.open'(url: string): void
 }

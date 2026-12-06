@@ -8,6 +8,7 @@ import { useAction, useSettings } from '@/components/shell'
 import { Button, Empty, ErrorView, IconButton, Input, Page, Select, Spinner, Tabs, Toggle } from '@/components/ui'
 import { call, useQuery } from '@/lib/api'
 import { label, languageName, sourceHref } from '@/lib/format'
+import { getLocale, t } from '../../../shared/i18n'
 
 const PAGE = 120
 
@@ -17,7 +18,7 @@ export default function ExplorePage() {
   const query = useQuery(() => call('sources.list'), [])
   const [tab, setTab] = useState<'mine' | 'catalog'>('mine')
   const [search, setSearch] = useState('')
-  const [language, setLanguage] = useState('fr')
+  const [language, setLanguage] = useState<string>(getLocale())
   const [type, setType] = useState('')
   const [limit, setLimit] = useState(PAGE)
 
@@ -32,7 +33,7 @@ export default function ExplorePage() {
     () =>
       [...new Set(available.map((s) => s.locale))]
         .map((value) => ({ value: value || 'multi', label: languageName(value) }))
-        .sort((a, b) => a.label.localeCompare(b.label, 'fr')),
+        .sort((a, b) => a.label.localeCompare(b.label, getLocale())),
     [available],
   )
 
@@ -55,12 +56,12 @@ export default function ExplorePage() {
 
   return (
     <Page
-      title="Explorer"
-      subtitle={query.data ? `${available.length} sources disponibles` : 'Chargement du catalogue'}
+      title={t('Explore')}
+      subtitle={query.data ? t('{n} sources available', { n: available.length }) : t('Loading the catalogue')}
       actions={
         <>
           <Input
-            placeholder="Chercher une source"
+            placeholder={t('Search a source')}
             value={search}
             onChange={(e) => {
               setSearch(e.target.value)
@@ -71,8 +72,8 @@ export default function ExplorePage() {
             value={tab}
             onChange={setTab}
             options={[
-              { value: 'mine', label: 'Mes sources' },
-              { value: 'catalog', label: 'Catalogue' },
+              { value: 'mine', label: t('My sources') },
+              { value: 'catalog', label: t('Catalogue') },
             ]}
           />
         </>
@@ -84,10 +85,10 @@ export default function ExplorePage() {
         <Spinner />
       ) : tab === 'mine' ? (
         mine.length === 0 ? (
-          <Empty icon="compass" title={needle ? 'Aucune source ne correspond' : 'Choisissez vos sources'}>
-            <p>Activez les sites qui vous intéressent depuis le catalogue.</p>
+          <Empty icon="compass" title={needle ? t('No matching source') : t('Choose your sources')}>
+            <p>{t('Enable the sites you want from the catalogue.')}</p>
             <Button variant="primary" onClick={() => setTab('catalog')}>
-              Ouvrir le catalogue
+              {t('Open the catalogue')}
             </Button>
           </Empty>
         ) : (
@@ -105,7 +106,7 @@ export default function ExplorePage() {
                 </Link>
                 <IconButton
                   icon="pin"
-                  label={s.pinned ? 'Désépingler' : 'Épingler'}
+                  label={s.pinned ? t('Unpin') : t('Pin')}
                   filled={s.pinned}
                   className={`absolute top-2 right-2 ${s.pinned ? 'text-accent' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'}`}
                   onClick={() => patch(s, { pinned: !s.pinned })}
@@ -117,12 +118,12 @@ export default function ExplorePage() {
       ) : (
         <>
           <div className="mb-5 flex flex-wrap gap-2">
-            <Select value={language} onChange={setLanguage} options={[{ value: '', label: 'Toutes les langues' }, ...languages]} />
+            <Select value={language} onChange={setLanguage} options={[{ value: '', label: t('All languages') }, ...languages]} />
             <Select
               value={type}
               onChange={setType}
               options={[
-                { value: '', label: 'Tous les types' },
+                { value: '', label: t('All types') },
                 ...[...new Set(available.map((s) => s.contentType))].map((value) => ({ value, label: label(value) })),
               ]}
             />
@@ -135,11 +136,11 @@ export default function ExplorePage() {
                   <p className="truncate font-bold">{s.title}</p>
                   <p className="truncate text-xs text-muted">
                     {languageName(s.locale)} · {label(s.contentType)}
-                    {s.isBroken && ' · hors service'}
+                    {s.isBroken && t(' · broken')}
                   </p>
                 </Link>
-                <IconButton icon="pin" label={s.pinned ? 'Désépingler' : 'Épingler'} filled={s.pinned} active={s.pinned} onClick={() => patch(s, { pinned: !s.pinned })} />
-                <Toggle label={`Activer ${s.title}`} checked={s.enabled} onChange={(enabled) => patch(s, { enabled })} />
+                <IconButton icon="pin" label={s.pinned ? t('Unpin') : t('Pin')} filled={s.pinned} active={s.pinned} onClick={() => patch(s, { pinned: !s.pinned })} />
+                <Toggle label={t('Enable {source}', { source: s.title })} checked={s.enabled} onChange={(enabled) => patch(s, { enabled })} />
               </li>
             ))}
           </ul>

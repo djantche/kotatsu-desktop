@@ -6,6 +6,7 @@ import { MangaCollection, ViewSwitch } from '@/components/manga'
 import { useAction } from '@/components/shell'
 import { Button, Empty, ErrorView, IconButton, Input, Modal, Page, Select, Spinner, Tabs, Toggle, useConfirm } from '@/components/ui'
 import { call, useQuery } from '@/lib/api'
+import { getLocale, t } from '../../../shared/i18n'
 
 function Categories({ onClose, onChange }: { onClose: () => void; onChange: () => void }) {
   const confirm = useConfirm()
@@ -19,25 +20,25 @@ function Categories({ onClose, onChange }: { onClose: () => void; onChange: () =
       onChange()
     })
   return (
-    <Modal title="Catégories" onClose={onClose} wide>
+    <Modal title={t('Categories')} onClose={onClose} wide>
       <div className="flex flex-col gap-2">
         {categories.data?.map((c, i) => (
           <div key={c.id} className="flex items-center gap-2">
             <Input
               className="min-w-0 flex-1"
               defaultValue={c.title}
-              aria-label="Nom de la catégorie"
+              aria-label={t('Category name')}
               onBlur={(e) => e.target.value !== c.title && act(() => call('categories.update', c.id, { title: e.target.value }))}
             />
-            <span className="w-28 text-right text-xs text-muted">Suivre les sorties</span>
-            <Toggle label="Suivre les sorties" checked={c.track} onChange={(track) => act(() => call('categories.update', c.id, { track }))} />
-            <IconButton icon="up" label="Monter" disabled={i === 0} onClick={() => act(() => call('categories.move', c.id, -1))} />
-            <IconButton icon="down" label="Descendre" disabled={i === categories.data!.length - 1} onClick={() => act(() => call('categories.move', c.id, 1))} />
+            <span className="w-28 text-right text-xs text-muted">{t('Track new releases')}</span>
+            <Toggle label={t('Track new releases')} checked={c.track} onChange={(track) => act(() => call('categories.update', c.id, { track }))} />
+            <IconButton icon="up" label={t('Move up')} disabled={i === 0} onClick={() => act(() => call('categories.move', c.id, -1))} />
+            <IconButton icon="down" label={t('Move down')} disabled={i === categories.data!.length - 1} onClick={() => act(() => call('categories.move', c.id, 1))} />
             <IconButton
               icon="trash"
-              label="Supprimer"
+              label={t('Delete')}
               onClick={async () => {
-                if (await confirm({ title: `Supprimer « ${c.title} » ?`, message: 'Les mangas de cette catégorie en seront retirés.', confirm: 'Supprimer', danger: true }))
+                if (await confirm({ title: t('Delete “{title}”?', { title: c.title }), message: t('The manga in this category will be removed from it.'), confirm: t('Delete'), danger: true }))
                   act(() => call('categories.remove', c.id))
               }}
             />
@@ -52,9 +53,9 @@ function Categories({ onClose, onChange }: { onClose: () => void; onChange: () =
             setTitle('')
           }}
         >
-          <Input className="min-w-0 flex-1" placeholder="Nouvelle catégorie" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <Input className="min-w-0 flex-1" placeholder={t('New category')} value={title} onChange={(e) => setTitle(e.target.value)} />
           <Button type="submit" icon="plus">
-            Créer
+            {t('Create')}
           </Button>
         </form>
       </div>
@@ -71,31 +72,31 @@ export default function FavouritesPage() {
   const query = useQuery(() => call('favourites.list', category || null), [category], ['library'])
 
   const items = (query.data ?? []).filter((m) => m.title.toLowerCase().includes(search.trim().toLowerCase()))
-  if (sort === 'title') items.sort((a, b) => a.title.localeCompare(b.title, 'fr'))
+  if (sort === 'title') items.sort((a, b) => a.title.localeCompare(b.title, getLocale()))
   if (sort === 'new') items.sort((a, b) => b.newChapters - a.newChapters)
   if (sort === 'progress') items.sort((a, b) => b.percent - a.percent)
   if (sort === 'rating') items.sort((a, b) => b.rating - a.rating)
 
   return (
     <Page
-      title="Favoris"
-      subtitle="Vos séries, rangées à votre façon."
+      title={t('Favourites')}
+      subtitle={t('Your series, sorted your way.')}
       actions={
         <>
-          <Input placeholder="Filtrer" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input placeholder={t('Filter')} value={search} onChange={(e) => setSearch(e.target.value)} />
           <Select
             value={sort}
             onChange={setSort}
             options={[
-              { value: 'added', label: 'Ajout récent' },
-              { value: 'title', label: 'Titre' },
-              { value: 'new', label: 'Nouveautés' },
-              { value: 'progress', label: 'Progression' },
-              { value: 'rating', label: 'Note' },
+              { value: 'added', label: t('Recently added') },
+              { value: 'title', label: t('Title') },
+              { value: 'new', label: t('Updates') },
+              { value: 'progress', label: t('Progress') },
+              { value: 'rating', label: t('Rating') },
             ]}
           />
           <ViewSwitch />
-          <IconButton icon="settings" label="Gérer les catégories" onClick={() => setManage(true)} />
+          <IconButton icon="settings" label={t('Manage categories')} onClick={() => setManage(true)} />
         </>
       }
     >
@@ -103,7 +104,7 @@ export default function FavouritesPage() {
         <Tabs
           value={category}
           onChange={setCategory}
-          options={[{ value: 0, label: 'Tout' }, ...(categories.data ?? []).map((c) => ({ value: c.id, label: c.title }))]}
+          options={[{ value: 0, label: t('All') }, ...(categories.data ?? []).map((c) => ({ value: c.id, label: c.title }))]}
         />
       </div>
       {query.error ? (
@@ -111,8 +112,8 @@ export default function FavouritesPage() {
       ) : !query.data ? (
         <Spinner />
       ) : items.length === 0 ? (
-        <Empty icon="heart" title={search ? 'Aucun titre ne correspond' : 'Aucun favori ici'}>
-          {!search && <Link href="/explore/" className="font-semibold text-accent">Parcourir les sources</Link>}
+        <Empty icon="heart" title={search ? t('No matching title') : t('No favourites here')}>
+          {!search && <Link href="/explore/" className="font-semibold text-accent">{t('Browse sources')}</Link>}
         </Empty>
       ) : (
         <MangaCollection items={items} showSource />

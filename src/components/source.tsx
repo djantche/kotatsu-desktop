@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import type { Source } from '../../shared/types'
 import { call } from '@/lib/api'
 import { faviconSrc } from '@/lib/format'
+import { t } from '../../shared/i18n'
 
 let titles: Promise<Map<string, string>> | null = null
 
@@ -14,7 +15,7 @@ export function useSourceTitle(): (name: string) => string {
     titles ??= call('sources.list').then((list) => new Map(list.map((s) => [s.name, s.title])))
     titles.then(setMap, () => (titles = null))
   }, [])
-  return (name) => (name === 'LOCAL' ? 'Sur ce PC' : (map.get(name) ?? name))
+  return (name) => (name === 'LOCAL' ? t('On this PC') : (map.get(name) ?? name))
 }
 
 /** Initiale colorée, remplacée par l'icône du site quand on la demande. */

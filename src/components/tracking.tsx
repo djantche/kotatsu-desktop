@@ -4,31 +4,32 @@
 import { useEffect, useState } from 'react'
 import type { TrackerAccount, TrackerEntry, TrackerLink, TrackerResult, TrackerService, TrackerStatus } from '../../shared/types'
 import { call, toAppError, useQuery } from '@/lib/api'
-import { remoteSrc } from '@/lib/format'
+import { localize, remoteSrc } from '@/lib/format'
 import { Icon } from './icons'
 import { useAction } from './shell'
 import { Button, IconButton, Input, Modal, Select, Spinner, Tabs, useConfirm } from './ui'
+import { t, tn, tx } from '../../shared/i18n'
 
 export const TRACKERS: Record<TrackerService, { name: string; register: string; steps: string }> = {
   anilist: {
     name: 'AniList',
     register: 'https://anilist.co/settings/developer',
-    steps: 'Créez un client (« Create New Client »), donnez-lui un nom et collez l’adresse de retour dans « Redirect URL ».',
+    steps: 'Create a client (“Create New Client”), give it a name and paste the redirect address into “Redirect URL”.',
   },
   mal: {
     name: 'MyAnimeList',
     register: 'https://myanimelist.net/apiconfig',
-    steps: 'Créez un identifiant (« Create ID »), choisissez le type « other » et collez l’adresse de retour dans « App Redirect URL ».',
+    steps: 'Create an identifier (“Create ID”), choose the type “other” and paste the redirect address into “App Redirect URL”.',
   },
 }
 
 const STATUSES: { value: TrackerStatus; label: string }[] = [
-  { value: 'reading', label: 'En cours de lecture' },
-  { value: 'planned', label: 'À lire' },
-  { value: 'completed', label: 'Terminé' },
-  { value: 'paused', label: 'En pause' },
-  { value: 'dropped', label: 'Abandonné' },
-  { value: 'rereading', label: 'Relecture' },
+  { value: 'reading', label: 'Reading' },
+  { value: 'planned', label: 'Plan to read' },
+  { value: 'completed', label: 'Completed' },
+  { value: 'paused', label: 'Paused' },
+  { value: 'dropped', label: 'Abandoned' },
+  { value: 'rereading', label: 'Rereading' },
 ]
 
 export function AccountCard({ account, reload }: { account: TrackerAccount; reload: () => void }) {
@@ -47,7 +48,7 @@ export function AccountCard({ account, reload }: { account: TrackerAccount; relo
         setBusy(false)
         reload()
       }
-    }, `Compte ${info.name} connecté`)
+    }, t('{service} account connected', { service: info.name }))
 
   return (
     <section className="mb-6 rounded-3xl bg-soft/60 p-5 ring-1 ring-line">
@@ -55,29 +56,33 @@ export function AccountCard({ account, reload }: { account: TrackerAccount; relo
       {account.user ? (
         <div className="mt-3 flex flex-wrap items-center gap-3">
           {account.user.avatar && <img src={remoteSrc(account.user.avatar)} alt="" className="size-10 rounded-full object-cover" />}
-          <p className="min-w-0 flex-1 font-semibold">Connecté en tant que {account.user.name}</p>
+          <p className="min-w-0 flex-1 font-semibold">{t('Signed in as {name}', { name: account.user.name })}</p>
           <Button
             variant="ghost"
             onClick={async () => {
-              if (await confirm({ title: `Déconnecter ${info.name} ?`, message: 'Les liens entre vos mangas et ce compte seront oubliés. Votre liste en ligne ne change pas.', confirm: 'Déconnecter', danger: true }))
+              if (await confirm({ title: t('Disconnect {service}?', { service: info.name }), message: t('The links between your manga and this account will be forgotten. Your online list does not change.'), confirm: t('Disconnect'), danger: true }))
                 run(async () => {
                   await call('tracking.logout', account.service)
                   reload()
                 })
             }}
           >
-            Déconnecter
+            {t('Disconnect')}
           </Button>
         </div>
+      ) : account.builtIn ? (
+        <Button variant="primary" className="mt-3" disabled={busy} onClick={login}>
+          {busy ? t('Signing in…') : t('Sign in')}
+        </Button>
       ) : (
         <>
-          <p className="mt-1 text-xs text-muted">{info.steps} Copiez ensuite ici l’identifiant client (« Client ID »).</p>
+          <p className="mt-1 text-xs text-muted">{tx(info.steps)}{' '}{t('Then copy the client identifier (“Client ID”) here.')}</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button small icon="external" onClick={() => run(() => call('app.openExternal', info.register))}>
-              Ouvrir la page de création
+              {t('Open the creation page')}
             </Button>
-            <Button small icon="link" onClick={() => run(() => call('app.copy', account.redirectUri), 'Adresse copiée')}>
-              Copier l’adresse de retour
+            <Button small icon="link" onClick={() => run(() => call('app.copy', account.redirectUri), t('Address copied'))}>
+              {t('Copy the redirect address')}
             </Button>
             <code className="selectable text-xs break-all text-muted">{account.redirectUri}</code>
           </div>
@@ -88,9 +93,9 @@ export function AccountCard({ account, reload }: { account: TrackerAccount; relo
               if (clientId.trim() && !busy) login()
             }}
           >
-            <Input className="min-w-52 flex-1" placeholder="Identifiant client" value={clientId} onChange={(e) => setClientId(e.target.value)} />
+            <Input className="min-w-52 flex-1" placeholder={t('Client ID')} value={clientId} onChange={(e) => setClientId(e.target.value)} />
             <Button type="submit" variant="primary" disabled={!clientId.trim() || busy}>
-              {busy ? 'Connexion…' : 'Se connecter'}
+              {busy ? t('Signing in…') : t('Sign in')}
             </Button>
           </form>
         </>
@@ -111,10 +116,10 @@ function Stepper({ label, value, total, onChange }: { label: string; value: numb
     <div>
       <p className="mb-1 text-xs font-semibold text-muted">
         {label}
-        {total > 0 && ` · ${total} au total`}
+        {total > 0 && ` · ${t('{total} in total', { total })}`}
       </p>
       <div className="flex items-center gap-1">
-        <IconButton icon="minus" label={`${label} : un de moins`} className="bg-soft" onClick={() => commit(value - 1)} />
+        <IconButton icon="minus" label={t('{label}: one less', { label })} className="bg-soft" onClick={() => commit(value - 1)} />
         <Input
           aria-label={label}
           inputMode="numeric"
@@ -124,7 +129,7 @@ function Stepper({ label, value, total, onChange }: { label: string; value: numb
           onBlur={() => commit(Number(text))}
           onKeyDown={(e) => e.key === 'Enter' && commit(Number(text))}
         />
-        <IconButton icon="plus" label={`${label} : un de plus`} className="bg-soft" onClick={() => commit(value + 1)} />
+        <IconButton icon="plus" label={t('{label}: one more', { label })} className="bg-soft" onClick={() => commit(value + 1)} />
       </div>
     </div>
   )
@@ -146,7 +151,7 @@ function Linked({ mangaId, link, reload }: { mangaId: string; link: TrackerLink;
           <p className="text-xs text-muted">{[link.year, TRACKERS[link.service].name].filter(Boolean).join(' · ')}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <Button small icon="external" onClick={() => run(() => call('app.openExternal', link.url))}>
-              Voir la fiche
+              {t('View entry')}
             </Button>
             <Button
               small
@@ -158,7 +163,7 @@ function Linked({ mangaId, link, reload }: { mangaId: string; link: TrackerLink;
                 })
               }
             >
-              Délier
+              {t('Unlink')}
             </Button>
           </div>
         </div>
@@ -166,28 +171,28 @@ function Linked({ mangaId, link, reload }: { mangaId: string; link: TrackerLink;
       {link.error && <p className="selectable rounded-xl bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-600">{link.error}</p>}
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <p className="mb-1 text-xs font-semibold text-muted">Statut</p>
+          <p className="mb-1 text-xs font-semibold text-muted">{t('Status')}</p>
           <Select
             className="w-full"
-            label="Statut"
-            placeholder="Pas dans votre liste"
+            label={t('Status')}
+            placeholder={t('Not in your list')}
             value={link.status as TrackerStatus}
             onChange={(status) => update({ status })}
-            options={STATUSES}
+            options={localize(STATUSES)}
           />
         </div>
         <div>
-          <p className="mb-1 text-xs font-semibold text-muted">Votre note</p>
+          <p className="mb-1 text-xs font-semibold text-muted">{t('Your score')}</p>
           <Select
             className="w-full"
-            label="Note"
+            label={t('Rating')}
             value={Math.round(link.score)}
             onChange={(score) => update({ score })}
-            options={[{ value: 0, label: 'Pas de note' }, ...Array.from({ length: 10 }, (_, i) => ({ value: i + 1, label: `${i + 1} / 10` }))]}
+            options={[{ value: 0, label: t('No score') }, ...Array.from({ length: 10 }, (_, i) => ({ value: i + 1, label: `${i + 1} / 10` }))]}
           />
         </div>
-        <Stepper label="Chapitres lus" value={link.progress} total={link.chapters} onChange={(progress) => update({ progress })} />
-        <Stepper label="Volumes lus" value={link.volumes} total={link.totalVolumes} onChange={(volumes) => update({ volumes })} />
+        <Stepper label={t('Chapters read')} value={link.progress} total={link.chapters} onChange={(progress) => update({ progress })} />
+        <Stepper label={t('Volumes read')} value={link.volumes} total={link.totalVolumes} onChange={(volumes) => update({ volumes })} />
       </div>
     </div>
   )
@@ -222,9 +227,9 @@ function Search({ mangaId, service, title, reload }: { mangaId: string; service:
           search(text)
         }}
       >
-        <Input className="min-w-0 flex-1" value={text} onChange={(e) => setText(e.target.value)} placeholder="Titre à chercher" />
+        <Input className="min-w-0 flex-1" value={text} onChange={(e) => setText(e.target.value)} placeholder={t('Title to search')} />
         <Button type="submit" icon="search">
-          Chercher
+          {t('Search|button')}
         </Button>
       </form>
       {error && <p className="selectable text-sm font-semibold text-red-500">{error}</p>}
@@ -232,7 +237,7 @@ function Search({ mangaId, service, title, reload }: { mangaId: string; service:
         <Spinner />
       ) : (
         <ul className="flex min-h-40 flex-col gap-1">
-          {!results.length && !error && <p className="py-8 text-center text-muted">Aucun résultat : essayez le titre original ou anglais.</p>}
+          {!results.length && !error && <p className="py-8 text-center text-muted">{t('No results: try the original or English title.')}</p>}
           {results.map((r) => (
             <li key={r.id}>
               <button
@@ -242,14 +247,14 @@ function Search({ mangaId, service, title, reload }: { mangaId: string; service:
                   run(async () => {
                     await call('tracking.link', mangaId, service, r.id)
                     reload()
-                  }, 'Manga lié')
+                  }, t('Manga linked'))
                 }
               >
                 {r.cover ? <img src={remoteSrc(r.cover)} alt="" loading="lazy" className="h-16 w-11 shrink-0 rounded-lg object-cover" /> : <span className="h-16 w-11 shrink-0 rounded-lg bg-soft" />}
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2 font-semibold">{r.title}</span>
                   <span className="block text-xs text-muted">
-                    {[r.year, r.volumes && `${r.volumes} volumes`, r.chapters && `${r.chapters} chapitres`].filter(Boolean).join(' · ')}
+                    {[r.year, r.volumes && t('{n} volumes', { n: r.volumes }), r.chapters && tn(r.chapters, '{n} chapter', '{n} chapters')].filter(Boolean).join(' · ')}
                   </span>
                 </span>
                 <Icon name="link" size={16} className="text-muted" />
@@ -271,14 +276,14 @@ export function TrackingDialog({ mangaId, title, onClose, onSettings }: { mangaI
   const link = links.data?.find((l) => l.service === service)
 
   return (
-    <Modal title="Suivi de lecture" onClose={onClose}>
+    <Modal title={t('Reading tracking')} onClose={onClose}>
       {!accounts.data || !links.data ? (
         <Spinner />
       ) : !service ? (
         <div className="flex flex-col items-start gap-3">
-          <p className="text-muted">Connectez votre compte AniList ou MyAnimeList pour suivre ce manga : les chapitres terminés y seront reportés tout seuls.</p>
+          <p className="text-muted">{t('Connect your AniList or MyAnimeList account to track this manga: finished chapters will be reported automatically.')}</p>
           <Button variant="primary" onClick={onSettings}>
-            Connecter un compte
+            {t('Connect an account')}
           </Button>
         </div>
       ) : (

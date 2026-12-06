@@ -8,12 +8,13 @@ import { chapterTitle, formatDate } from '@/lib/format'
 import { Icon } from './icons'
 import { useAction } from './shell'
 import { Button, Checkbox, ErrorView, Input, Modal, Select, Spinner } from './ui'
+import { t } from '../../shared/i18n'
 
 export function DownloadDialog({ mangaId, onClose }: { mangaId: string; onClose: () => void }) {
   const query = useQuery(() => call('manga.details', mangaId), [mangaId])
   if (!query.data) {
     return (
-      <Modal title="Télécharger" onClose={onClose}>
+      <Modal title={t('Download')} onClose={onClose}>
         {query.error ? <ErrorView error={query.error} onRetry={query.reload} /> : <Spinner />}
       </Modal>
     )
@@ -58,52 +59,52 @@ function Picker({ details, onClose }: { details: Details; onClose: () => void })
       // Dans l'ordre de lecture, quel que soit l'ordre des clics
       await call('downloads.add', manga.id, everything.filter((c) => selected.has(c.id)).map((c) => c.id))
       onClose()
-    }, `${selected.size} chapitre(s) en file d’attente`)
+    }, t('{n} chapter(s) queued', { n: selected.size }))
 
   return (
     <Modal
-      title={`Télécharger · ${manga.title}`}
+      title={`${t('Download')} · ${manga.title}`}
       onClose={onClose}
       wide
       footer={
         <>
           <span className="mr-auto self-center text-xs font-semibold text-muted">
-            {selected.size} choisi{selected.size > 1 && 's'} sur {chapters.length}
+            {t('{n} of {total} selected', { n: selected.size, total: chapters.length })}
           </span>
           <Button variant="ghost" onClick={onClose}>
-            Annuler
+            {t('Cancel')}
           </Button>
           <Button variant="primary" icon="download" disabled={!selected.size} onClick={download}>
-            Télécharger
+            {t('Download')}
           </Button>
         </>
       }
     >
       <div className="sticky top-0 z-10 flex flex-col gap-2.5 bg-raised px-1 pt-1 pb-3">
         <div className="flex flex-wrap gap-2">
-          <Input autoFocus className="!h-9 min-w-40 flex-1" placeholder="Chercher un chapitre" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input autoFocus className="!h-9 min-w-40 flex-1" placeholder={t('Search a chapter')} value={search} onChange={(e) => setSearch(e.target.value)} />
           {branches.length > 1 && (
             <Select
               small
-              label="Traduction"
+              label={t('Translation')}
               value={branch}
               onChange={(next) => {
                 setBranch(next)
                 setSelected(new Set())
               }}
-              options={branches.map((b) => ({ value: b, label: b ?? 'Par défaut' }))}
+              options={branches.map((b) => ({ value: b, label: b ?? t('Default') }))}
             />
           )}
         </div>
         <div className="flex flex-wrap gap-1.5">
-          <Button small disabled={!available.length} onClick={() => choose(available)}>Tout ({available.length})</Button>
-          <Button small disabled={!unread.length} onClick={() => choose(unread)}>Non lus ({unread.length})</Button>
-          <Button small disabled={!unread.length} onClick={() => choose(unread.slice(0, 5))}>5 suivants</Button>
-          <Button small disabled={!unread.length} onClick={() => choose(unread.slice(0, 10))}>10 suivants</Button>
-          <Button small variant="ghost" onClick={() => setSelected(new Set())} disabled={!selected.size}>Aucun</Button>
+          <Button small disabled={!available.length} onClick={() => choose(available)}>{t('All')} ({available.length})</Button>
+          <Button small disabled={!unread.length} onClick={() => choose(unread)}>{t('Unread')} ({unread.length})</Button>
+          <Button small disabled={!unread.length} onClick={() => choose(unread.slice(0, 5))}>{t('Next 5')}</Button>
+          <Button small disabled={!unread.length} onClick={() => choose(unread.slice(0, 10))}>{t('Next 10')}</Button>
+          <Button small variant="ghost" onClick={() => setSelected(new Set())} disabled={!selected.size}>{t('None')}</Button>
         </div>
         <p className="text-[11px] text-muted">
-          {available.length ? 'Cochez un chapitre, puis Maj + clic sur un autre pour prendre tout l’intervalle.' : 'Tous les chapitres sont déjà téléchargés.'}
+          {available.length ? t('Tick a chapter, then Shift + click another to take the whole range.') : t('All chapters are already downloaded.')}
         </p>
       </div>
       <ul className="flex min-h-40 flex-col gap-0.5" onClickCapture={(e) => (shift.current = e.shiftKey)}>
@@ -120,11 +121,11 @@ function Picker({ details, onClose }: { details: Details; onClose: () => void })
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{chapterTitle(chapter)}</span>
                   <span className="block truncate text-xs text-muted">
-                    {[formatDate(chapter.uploadDate), chapter.scanlator, have && 'Déjà téléchargé'].filter(Boolean).join(' · ')}
+                    {[formatDate(chapter.uploadDate), chapter.scanlator, have && t('Already downloaded')].filter(Boolean).join(' · ')}
                   </span>
                 </span>
                 {have && <Icon name="check" size={15} className="text-emerald-500" />}
-                {chapter.id === history?.chapterId && <span className="text-[11px] font-bold text-accent">En cours</span>}
+                {chapter.id === history?.chapterId && <span className="text-[11px] font-bold text-accent">{t('In progress')}</span>}
               </Checkbox>
             </li>
           )

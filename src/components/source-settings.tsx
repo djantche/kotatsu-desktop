@@ -4,13 +4,14 @@ import { useState } from 'react'
 import { call, useQuery } from '@/lib/api'
 import { useAction } from './shell'
 import { Button, Input, Modal, Select, Spinner, Toggle } from './ui'
+import { t, tx } from '../../shared/i18n'
 
 const NAMES: Record<string, string> = {
-  domain: 'Domaine (miroir)',
+  domain: 'Domain (mirror)',
   user_agent: 'User-Agent',
-  show_suspicious: 'Montrer le contenu douteux',
-  split_translations: 'Séparer par traduction',
-  img_server: 'Serveur d’images',
+  show_suspicious: 'Show suspicious content',
+  split_translations: 'Split by translation',
+  img_server: 'Image server',
 }
 
 export function SourceSettings({ name, onClose }: { name: string; onClose: () => void }) {
@@ -26,16 +27,16 @@ export function SourceSettings({ name, onClose }: { name: string; onClose: () =>
     })
 
   return (
-    <Modal title="Réglages de la source" onClose={onClose}>
+    <Modal title={t('Source settings')} onClose={onClose}>
       {!info.data ? (
         <Spinner />
       ) : (
         <div className="flex flex-col gap-5">
           {info.data.config.map((item) => (
             <div key={item.key} className="flex flex-col gap-1.5">
-              <span className="text-xs font-bold text-muted">{NAMES[item.key] ?? item.key}</span>
+              <span className="text-xs font-bold text-muted">{tx(NAMES[item.key] ?? item.key)}</span>
               {item.type === 'boolean' ? (
-                <Toggle label={NAMES[item.key] ?? item.key} checked={item.value === true} onChange={(v) => set(item.key, v)} />
+                <Toggle label={tx(NAMES[item.key] ?? item.key)} checked={item.value === true} onChange={(v) => set(item.key, v)} />
               ) : item.type === 'domain' ? (
                 <Select
                   value={String(item.value)}
@@ -52,7 +53,7 @@ export function SourceSettings({ name, onClose }: { name: string; onClose: () =>
           {auth.data?.supported && (
             <div className="flex items-center justify-between gap-3">
               <span className="font-semibold">
-                {auth.data.authorized ? `Connecté : ${auth.data.username ?? 'oui'}` : 'Non connecté'}
+                {auth.data.authorized ? t('Signed in: {name}', { name: auth.data.username ?? t('yes') }) : t('Not signed in')}
               </span>
               <Button
                 disabled={waiting}
@@ -67,7 +68,7 @@ export function SourceSettings({ name, onClose }: { name: string; onClose: () =>
                   })
                 }
               >
-                {waiting ? 'Fermez la fenêtre une fois connecté' : 'Se connecter'}
+                {waiting ? t('Close the window once signed in') : t('Sign in')}
               </Button>
             </div>
           )}
@@ -77,10 +78,10 @@ export function SourceSettings({ name, onClose }: { name: string; onClose: () =>
               run(async () => {
                 await call('source.clearCookies', name)
                 auth.reload()
-              }, 'Cookies supprimés')
+              }, t('Cookies deleted'))
             }
           >
-            Supprimer les cookies de cette source
+            {t('Delete the cookies of this source')}
           </Button>
         </div>
       )}

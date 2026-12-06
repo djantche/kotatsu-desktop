@@ -57,7 +57,7 @@ class Api(private val context: LoaderContext, private val cacheDir: File) {
             context.cookieJar.clear(params.str("host"))
             JSONObject()
         }
-        else -> error("Méthode inconnue : $method")
+        else -> error("Unknown method: $method")
     }
 
     private fun sources(): JSONArray = JSONArray(
@@ -247,7 +247,7 @@ class Api(private val context: LoaderContext, private val cacheDir: File) {
         val file = File(File(cacheDir, "favicons"), sha1(name))
         if (file.isFile) return imageResult(file)
         val source = context.findSource(name)
-        val favicon = context.parserFor(name).getFavicons().find(64) ?: error("Pas d'icône")
+        val favicon = context.parserFor(name).getFavicons().find(64) ?: error("No icon")
         fetch(favicon.url, source, file)
         return imageResult(file)
     }

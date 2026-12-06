@@ -9,6 +9,7 @@ import { SourceSettings } from '@/components/source-settings'
 import { Button, Chip, Empty, ErrorView, IconButton, Input, Modal, Page, Select, Spinner } from '@/components/ui'
 import { call, toAppError, useQuery } from '@/lib/api'
 import { label, languageName } from '@/lib/format'
+import { t } from '../../../shared/i18n'
 
 interface ListState {
   items: MangaItem[]
@@ -69,54 +70,54 @@ function Filters({ info, options, value, onApply, onClose }: {
       <Select
         value={draft[field] ?? ''}
         onChange={(v) => setDraft({ ...draft, [field]: v || undefined })}
-        options={[{ value: '', label: 'Peu importe' }, ...options.locales.map((l) => ({ value: l, label: languageName(l) }))]}
+        options={[{ value: '', label: t('Any') }, ...options.locales.map((l) => ({ value: l, label: languageName(l) }))]}
       />
     </section>
   )
 
   return (
     <Modal
-      title="Filtres"
+      title={t('Filters')}
       wide
       onClose={onClose}
       footer={
         <>
           <Button variant="ghost" onClick={() => setDraft({ query: draft.query })}>
-            Réinitialiser
+            {t('Reset')}
           </Button>
           <Button variant="primary" onClick={() => onApply(draft)}>
-            Appliquer
+            {t('Apply')}
           </Button>
         </>
       }
     >
-      {group('Statut', 'states', options.states)}
-      {group('Classification', 'contentRating', options.contentRating)}
+      {group(t('Status'), 'states', options.states)}
+      {group(t('Content rating'), 'contentRating', options.contentRating)}
       {group('Type', 'types', options.types)}
-      {group('Public', 'demographics', options.demographics)}
-      {options.locales.length > 0 && locales('Langue', 'locale')}
-      {originalLocale && options.locales.length > 0 && locales('Langue d’origine', 'originalLocale')}
+      {group(t('Demographic'), 'demographics', options.demographics)}
+      {options.locales.length > 0 && locales(t('Language'), 'locale')}
+      {originalLocale && options.locales.length > 0 && locales(t('Original language'), 'originalLocale')}
       <div className="mb-5 flex flex-wrap gap-2">
         {year && (
           <Input
             type="number"
-            placeholder="Année"
+            placeholder={t('Year')}
             className="w-28"
             value={draft.year ?? ''}
             onChange={(e) => setDraft({ ...draft, year: e.target.value ? Number(e.target.value) : undefined })}
           />
         )}
         {author && (
-          <Input placeholder="Auteur" value={draft.author ?? ''} onChange={(e) => setDraft({ ...draft, author: e.target.value || undefined })} />
+          <Input placeholder={t('Author')} value={draft.author ?? ''} onChange={(e) => setDraft({ ...draft, author: e.target.value || undefined })} />
         )}
       </div>
       {options.tags.length > 0 && (
         <section>
           <div className="mb-3 flex items-center justify-between gap-3">
             <h3 className="text-xs font-bold text-muted">
-              Genres{tagsExclusion && ' · cliquez deux fois pour exclure'}
+              Genres{tagsExclusion && t(' · click twice to exclude')}
             </h3>
-            <Input className="!h-8 w-44" placeholder="Chercher un genre" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <Input className="!h-8 w-44" placeholder={t('Search a genre')} value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
           <div className="flex flex-wrap gap-1.5">
             {options.tags
@@ -267,7 +268,7 @@ function SourceList({ name, initialQuery, tagKey, tagTitle }: { name: string; in
                 search(text)
               }}
             >
-              <Input placeholder="Chercher ici" value={text} onChange={(e) => setText(e.target.value)} />
+              <Input placeholder={t('Search here')} value={text} onChange={(e) => setText(e.target.value)} />
             </form>
           )}
           {info.data && (
@@ -279,28 +280,28 @@ function SourceList({ name, initialQuery, tagKey, tagTitle }: { name: string; in
           )}
           {options.data && (
             <Button icon="filter" variant={activeFilters ? 'primary' : 'soft'} onClick={() => setShowFilters(true)}>
-              Filtres{activeFilters > 0 && ` · ${activeFilters}`}
+              {t('Filters')}{activeFilters > 0 && ` · ${activeFilters}`}
             </Button>
           )}
           <ViewSwitch />
-          <IconButton icon="refresh" label="Actualiser" onClick={refresh} />
+          <IconButton icon="refresh" label={t('Refresh')} onClick={refresh} />
           <IconButton
             icon="external"
-            label="Ouvrir le site (pour une vérification ou une connexion)"
+            label={t('Open the site (for a check or to sign in)')}
             disabled={!info.data}
             onClick={async () => {
               await call('browser.open', `https://${info.data!.domain}/`)
               refresh()
             }}
           />
-          <IconButton icon="settings" label="Réglages de la source" onClick={() => setShowSettings(true)} />
+          <IconButton icon="settings" label={t('Source settings')} onClick={() => setShowSettings(true)} />
         </>
       }
     >
       {visible.length > 0 && <MangaCollection items={visible} />}
       {loading && <Spinner />}
       {error && <ErrorView error={error} onRetry={load} />}
-      {!loading && !error && state.end && visible.length === 0 && <Empty icon="search" title="Aucun résultat" />}
+      {!loading && !error && state.end && visible.length === 0 && <Empty icon="search" title={t('No results')} />}
       <div ref={sentinel} className="h-1" />
 
       {showFilters && info.data && options.data && (

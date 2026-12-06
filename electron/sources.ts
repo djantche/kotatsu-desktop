@@ -4,6 +4,7 @@ import type { Database } from './db'
 import type { Engine } from './engine'
 import { mergeChapters } from './names'
 import { localPages, scanLocal } from './local'
+import { t } from '../shared/i18n.ts'
 
 export class Sources {
   private catalog: Omit<Source, 'pinned' | 'enabled' | 'usedAt'>[] | null = null
@@ -42,7 +43,7 @@ export class Sources {
     let fresh: Manga | null
     if (known.source === 'LOCAL') {
       fresh = await scanLocal(known.url)
-      if (!fresh) throw new Error('Fichiers introuvables')
+      if (!fresh) throw new Error(t('Files not found'))
       // Le titre choisi à l'import l'emporte sur le nom du fichier
       fresh.title = known.title
     } else {

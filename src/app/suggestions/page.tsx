@@ -5,6 +5,7 @@ import { MangaCollection, ViewSwitch } from '@/components/manga'
 import { useAction, useSettings, useToast } from '@/components/shell'
 import { Button, Empty, ErrorView, Page, Spinner } from '@/components/ui'
 import { call, useQuery } from '@/lib/api'
+import { t } from '../../../shared/i18n'
 
 export default function SuggestionsPage() {
   const { settings, update } = useSettings()
@@ -17,7 +18,7 @@ export default function SuggestionsPage() {
       setBusy(true)
       try {
         const count = await call('suggestions.refresh')
-        if (!count) toast('Pas encore assez de lectures ou de sources pour suggérer quelque chose.')
+        if (!count) toast(t('Not enough reading or sources yet to suggest anything.'))
         query.reload()
       } finally {
         setBusy(false)
@@ -25,13 +26,13 @@ export default function SuggestionsPage() {
     })
   return (
     <Page
-      title="Pour vous"
-      subtitle="Choisi d’après les genres que vous lisez. Calculé sur votre PC."
+      title={t('For you')}
+      subtitle={t('Chosen from the genres you read. Computed on your PC.')}
       actions={
         settings.suggestionsEnabled && (
           <>
             <Button variant="primary" icon="refresh" disabled={busy} onClick={refresh}>
-              {busy ? 'Recherche…' : 'Actualiser'}
+              {busy ? t('Searching…') : t('Refresh')}
             </Button>
             <ViewSwitch />
           </>
@@ -39,10 +40,10 @@ export default function SuggestionsPage() {
       }
     >
       {!settings.suggestionsEnabled ? (
-        <Empty icon="sparkles" title="Les suggestions sont désactivées">
-          <p>Une fois activées, vos sources sont interrogées avec vos genres favoris.</p>
+        <Empty icon="sparkles" title={t('Suggestions are disabled')}>
+          <p>{t('Once enabled, your sources are queried with your favourite genres.')}</p>
           <Button variant="primary" onClick={() => update({ suggestionsEnabled: true })}>
-            Activer
+            {t('Enable')}
           </Button>
         </Empty>
       ) : query.error ? (
@@ -50,8 +51,8 @@ export default function SuggestionsPage() {
       ) : !query.data ? (
         <Spinner />
       ) : query.data.length === 0 ? (
-        <Empty icon="sparkles" title="Aucune suggestion pour l’instant">
-          <p>Lancez une actualisation.</p>
+        <Empty icon="sparkles" title={t('No suggestions yet')}>
+          <p>{t('Run a refresh.')}</p>
         </Empty>
       ) : (
         <MangaCollection items={query.data} showSource />

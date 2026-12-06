@@ -8,6 +8,7 @@ import { mangaHref } from '@/lib/format'
 import { Cover } from './manga'
 import { useAction } from './shell'
 import { Button, Modal, useConfirm } from './ui'
+import { t } from '../../shared/i18n'
 
 /** La même série ailleurs, avec la possibilité d'y transporter sa progression. */
 export function Alternatives({ manga, onClose }: { manga: Manga; onClose: () => void }) {
@@ -50,7 +51,7 @@ export function Alternatives({ manga, onClose }: { manga: Manga; onClose: () => 
   }, [manga.id])
 
   const migrate = async (item: MangaItem) => {
-    if (!(await confirm({ title: 'Changer de source ?', message: 'Favoris et progression seront déplacés vers cette source.', confirm: 'Déplacer' }))) return
+    if (!(await confirm({ title: t('Switch source?'), message: t('Favourites and progress will be moved to this source.'), confirm: t('Move') }))) return
     run(async () => {
       setMigrating(true)
       try {
@@ -64,9 +65,9 @@ export function Alternatives({ manga, onClose }: { manga: Manga; onClose: () => 
   }
 
   return (
-    <Modal title="Sur d’autres sources" onClose={onClose} wide>
+    <Modal title={t('On other sources')} onClose={onClose} wide>
       <p className="mb-4 text-xs font-semibold text-muted">
-        {progress.done < progress.total ? `Recherche… ${progress.done}/${progress.total}` : `${found.length} résultat(s)`}
+        {progress.done < progress.total ? `${t('Searching…')} ${progress.done}/${progress.total}` : t('{n} result(s)', { n: found.length })}
       </p>
       <ul className="flex flex-col gap-2">
         {found.map(({ source, item }) => (
@@ -84,10 +85,10 @@ export function Alternatives({ manga, onClose }: { manga: Manga; onClose: () => 
                 router.push(mangaHref(item.id))
               }}
             >
-              Voir
+              {t('View')}
             </Button>
             <Button small icon="swap" disabled={migrating} onClick={() => migrate(item)}>
-              Migrer
+              {t('Migrate')}
             </Button>
           </li>
         ))}

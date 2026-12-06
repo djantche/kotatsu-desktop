@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react'
 import type { Chapter, Manga } from '../../shared/types'
+import { getLocale, t, tx } from '../../shared/i18n'
 
 export const coverSrc = (manga: Pick<Manga, 'coverUrl' | 'source'>, url = manga.coverUrl): string | null => {
   if (!url) return null
@@ -25,33 +27,46 @@ export const sourceHref = (name: string, extra = '') => `/source/?name=${encodeU
 export function chapterTitle(chapter: Chapter): string {
   if (chapter.title) return chapter.title
   const parts = []
-  if (chapter.volume > 0) parts.push(`Vol. ${chapter.volume}`)
-  parts.push(chapter.number > 0 ? `Chapitre ${Number(chapter.number.toFixed(2))}` : 'Chapitre')
+  if (chapter.volume > 0) parts.push(t('Vol. {n}', { n: chapter.volume }))
+  parts.push(chapter.number > 0 ? t('Chapter {n}', { n: Number(chapter.number.toFixed(2)) }) : t('Chapter'))
   return parts.join(' · ')
 }
 
-const dateFormat = new Intl.DateTimeFormat('fr', { day: 'numeric', month: 'short', year: 'numeric' })
-const relative = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' })
+// Les formats suivent la langue choisie, connue seulement après le démarrage
+const formats = new Map<string, { date: Intl.DateTimeFormat; relative: Intl.RelativeTimeFormat; languages: Intl.DisplayNames }>()
+function format() {
+  const locale = getLocale()
+  let found = formats.get(locale)
+  if (!found) {
+    found = {
+      date: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' }),
+      relative: new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }),
+      languages: new Intl.DisplayNames([locale], { type: 'language' }),
+    }
+    formats.set(locale, found)
+  }
+  return found
+}
 
 const startOfDay = (time: number) => new Date(time).setHours(0, 0, 0, 0)
 
 export function formatDate(time: number): string {
   if (!time) return ''
   const days = Math.round((startOfDay(time) - startOfDay(Date.now())) / 86_400_000)
-  return days <= 0 && days > -7 ? relative.format(days, 'day') : dateFormat.format(time)
+  return days <= 0 && days > -7 ? format().relative.format(days, 'day') : format().date.format(time)
 }
 
 export function formatDuration(ms: number): string {
   const minutes = Math.round(ms / 60_000)
-  if (minutes < 1) return 'moins d’une minute'
+  if (minutes < 1) return t('less than a minute')
   if (minutes < 60) return `${minutes} min`
   return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`
 }
 
 export function formatBytes(bytes: number): string {
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} Ko`
-  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} Mo`
-  return `${(bytes / 1024 ** 3).toFixed(2)} Go`
+  if (bytes < 1024 * 1024) return t('{n} KB', { n: Math.round(bytes / 1024) })
+  if (bytes < 1024 ** 3) return t('{n} MB', { n: (bytes / 1024 ** 2).toFixed(1) })
+  return t('{n} GB', { n: (bytes / 1024 ** 3).toFixed(2) })
 }
 
 /** Texte brut d'une description HTML : rien venant d'un site n'est injecté dans la page. */
@@ -61,12 +76,10 @@ export function plainText(html: string): string {
   return text.replace(/\n{3,}/g, '\n\n').trim()
 }
 
-const languageNames = new Intl.DisplayNames(['fr'], { type: 'language' })
-
 export function languageName(code: string): string {
-  if (!code) return 'Multilingue'
+  if (!code) return t('Multilingual')
   try {
-    const name = languageNames.of(code) ?? code
+    const name = format().languages.of(code) ?? code
     return name.charAt(0).toUpperCase() + name.slice(1)
   } catch {
     return code
@@ -74,51 +87,60 @@ export function languageName(code: string): string {
 }
 
 export const LABELS: Record<string, string> = {
-  UPDATED: 'Mis à jour',
-  UPDATED_ASC: 'Mis à jour (anciens)',
-  POPULARITY: 'Popularité',
-  POPULARITY_ASC: 'Moins populaires',
-  RATING: 'Mieux notés',
-  RATING_ASC: 'Moins bien notés',
-  NEWEST: 'Plus récents',
-  NEWEST_ASC: 'Plus anciens',
+  UPDATED: 'Updated',
+  UPDATED_ASC: 'Updated (oldest)',
+  POPULARITY: 'Popularity',
+  POPULARITY_ASC: 'Least popular',
+  RATING: 'Best rated',
+  RATING_ASC: 'Worst rated',
+  NEWEST: 'Newest',
+  NEWEST_ASC: 'Oldest',
   ALPHABETICAL: 'A → Z',
   ALPHABETICAL_DESC: 'Z → A',
-  ADDED: 'Ajoutés récemment',
-  ADDED_ASC: 'Ajoutés il y a longtemps',
-  RELEVANCE: 'Pertinence',
-  POPULARITY_HOUR: 'Populaires (heure)',
-  POPULARITY_TODAY: 'Populaires (jour)',
-  POPULARITY_WEEK: 'Populaires (semaine)',
-  POPULARITY_MONTH: 'Populaires (mois)',
-  POPULARITY_YEAR: 'Populaires (année)',
-  ONGOING: 'En cours',
-  FINISHED: 'Terminé',
-  ABANDONED: 'Abandonné',
-  PAUSED: 'En pause',
-  UPCOMING: 'À venir',
-  RESTRICTED: 'Restreint',
-  SAFE: 'Tout public',
-  SUGGESTIVE: 'Suggestif',
-  ADULT: 'Adulte',
+  ADDED: 'Recently added|source',
+  ADDED_ASC: 'Added long ago',
+  RELEVANCE: 'Relevance',
+  POPULARITY_HOUR: 'Popular (hour)',
+  POPULARITY_TODAY: 'Popular (day)',
+  POPULARITY_WEEK: 'Popular (week)',
+  POPULARITY_MONTH: 'Popular (month)',
+  POPULARITY_YEAR: 'Popular (year)',
+  ONGOING: 'Ongoing',
+  FINISHED: 'Completed',
+  ABANDONED: 'Abandoned',
+  PAUSED: 'Paused',
+  UPCOMING: 'Upcoming',
+  RESTRICTED: 'Restricted',
+  SAFE: 'All audiences',
+  SUGGESTIVE: 'Suggestive',
+  ADULT: 'Adult',
   MANGA: 'Manga',
   MANHWA: 'Manhwa',
   MANHUA: 'Manhua',
   HENTAI: 'Hentai',
   COMICS: 'Comics',
-  NOVEL: 'Roman',
+  NOVEL: 'Novel',
   ONE_SHOT: 'One shot',
   DOUJINSHI: 'Doujinshi',
-  IMAGE_SET: 'Galerie',
-  ARTIST_CG: 'CG d’artiste',
-  GAME_CG: 'CG de jeu',
-  OTHER: 'Autre',
+  IMAGE_SET: 'Gallery',
+  ARTIST_CG: 'Artist CG',
+  GAME_CG: 'Game CG',
+  OTHER: 'Other',
   SHOUNEN: 'Shōnen',
   SHOUJO: 'Shōjo',
   SEINEN: 'Seinen',
   JOSEI: 'Josei',
   KODOMO: 'Kodomo',
-  NONE: 'Aucun',
+  NONE: 'None',
 }
 
-export const label = (value: string) => LABELS[value] ?? value
+export const label = (value: string) => tx(LABELS[value] ?? value)
+
+/** Les listes constantes gardent leurs clés anglaises ; elles sont traduites à l'affichage. */
+export const localize = <T extends { label: ReactNode; short?: string; hint?: string }>(options: readonly T[]): T[] =>
+  options.map((o) => ({
+    ...o,
+    label: typeof o.label === 'string' ? tx(o.label) : o.label,
+    short: o.short && tx(o.short),
+    hint: o.hint && tx(o.hint),
+  }))

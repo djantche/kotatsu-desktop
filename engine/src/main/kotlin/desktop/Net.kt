@@ -39,7 +39,7 @@ class CloudFlareException(
     val source: String?,
     val userAgent: String?,
     val blocked: Boolean,
-) : IOException(if (blocked) "Bloqué par CloudFlare" else "Vérification CloudFlare requise")
+) : IOException(if (blocked) "Blocked by CloudFlare" else "CloudFlare check required")
 
 /**
  * Réglages réseau (proxy, DNS over HTTPS, SSL), lus à chaque connexion : le client OkHttp peut ainsi

@@ -6,6 +6,7 @@ import StreamZip from 'node-stream-zip'
 import type { Chapter, ImportCandidate, ImportSkipped, Manga, ReaderPage } from '../shared/types'
 import { mangaFromIndex } from './backup-format'
 import { cleanTitle } from './names'
+import { t } from '../shared/i18n.ts'
 
 const IMAGE = /\.(jpe?g|png|gif|webp|avif|bmp)$/i
 export const ARCHIVE = /\.(cbz|cbr|zip)$/i
@@ -239,7 +240,7 @@ export async function discover(root: string, depth = 0, out: Discovery = { candi
     const file = path.join(root, entry.name)
     const kind = await archiveKind(file).catch(() => 'unknown' as const)
     if (kind === 'zip') archives.push({ path: file, bytes: (await stat(file)).size })
-    else out.skipped.push({ path: file, reason: kind === 'rar' ? 'Format RAR non pris en charge' : 'Archive illisible' })
+    else out.skipped.push({ path: file, reason: kind === 'rar' ? t('RAR format not supported') : t('Unreadable archive') })
   }
   const images = entries.filter((e) => e.isFile() && IMAGE.test(e.name))
   const imageDirs: string[] = []

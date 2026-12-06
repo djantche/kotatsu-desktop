@@ -4,6 +4,7 @@ import type { Database } from './db'
 import type { Engine } from './engine'
 import { normalizeTitle } from './names'
 import type { Sources } from './sources'
+import { t } from '../shared/i18n.ts'
 
 export interface TrackerDeps {
   db: Database
@@ -34,10 +35,10 @@ export class Tracker {
       .all("SELECT * FROM tracks WHERE fresh != '[]' ORDER BY updated_at DESC")
       .map((row) => {
         const manga = db.requireManga(row.manga_id)
-        const titles = new Map(db.chapters(manga.id)?.map((c) => [c.id, c.title ?? `Chapitre ${c.number}`]))
+        const titles = new Map(db.chapters(manga.id)?.map((c) => [c.id, c.title ?? t('Chapter {n}', { n: c.number })]))
         return {
           manga: db.item(manga),
-          chapters: (JSON.parse(row.fresh) as string[]).map((id) => titles.get(id) ?? 'Chapitre'),
+          chapters: (JSON.parse(row.fresh) as string[]).map((id) => titles.get(id) ?? t('Chapter')),
           createdAt: row.updated_at,
         }
       })
@@ -61,7 +62,7 @@ export class Tracker {
       .map((r) => r.id)
     let total = 0
     let done = 0
-    progress('Recherche de nouveaux chapitres', 0, ids.length)
+    progress(t('Looking for new chapters'), 0, ids.length)
     await pool(ids, 3, async (id) => {
       try {
         const before = db.chapters(id)
@@ -86,9 +87,9 @@ export class Tracker {
           this.deps.onNew(manga, added.length, added)
         }
       } catch (error) {
-        console.warn(`Vérification de ${id} :`, (error as Error).message)
+        console.warn(`Check of ${id}:`, (error as Error).message)
       }
-      progress('Recherche de nouveaux chapitres', ++done, ids.length)
+      progress(t('Looking for new chapters'), ++done, ids.length)
     })
     db.setValue('lastTrackerRun', Date.now())
     return total
@@ -133,7 +134,7 @@ export class Tracker {
 
     const scored = new Map<string, number>()
     let done = 0
-    progress('Suggestions', 0, names.length)
+    progress(t('Suggestions'), 0, names.length)
     await pool(names, 2, async (name) => {
       try {
         const options = await engine().call<{ tags: Tag[] }>('filterOptions', { source: name })
@@ -150,7 +151,7 @@ export class Tracker {
       } catch (error) {
         console.warn(`Suggestions ${name} :`, (error as Error).message)
       }
-      progress('Suggestions', ++done, names.length)
+      progress(t('Suggestions'), ++done, names.length)
     })
 
     const best = [...scored].sort((a, b) => b[1] - a[1]).slice(0, 80)

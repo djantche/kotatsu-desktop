@@ -8,6 +8,7 @@ import type { Chapter, DownloadJob, DownloadStatus, Manga, ReaderPage, Settings 
 import type { Database } from './db'
 import type { ImageData } from './images'
 import { chapterLabel, safeName } from './names'
+import { t } from '../shared/i18n.ts'
 
 const EXTENSIONS: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -144,7 +145,7 @@ export class Downloads {
     await mkdir(partial)
     try {
       const pages = await this.deps.pages(manga, chapter)
-      if (!pages.length) throw new Error('Chapitre sans pages')
+      if (!pages.length) throw new Error(t('Chapter without pages'))
       const names: string[] = new Array(pages.length)
       let next = 0
       let done = 0

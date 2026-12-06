@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Api, ApiMethod, ApiResponse, AppError, AppEvent } from '../../shared/types'
+import { t } from '../../shared/i18n'
 
 interface Bridge {
   invoke(method: string, args: unknown[]): Promise<ApiResponse<unknown>>
@@ -21,7 +22,7 @@ export class ApiError extends Error {
 }
 
 export async function call<M extends ApiMethod>(method: M, ...args: Parameters<Api[M]>): Promise<ReturnType<Api[M]>> {
-  if (!window.kotatsu) throw new ApiError({ type: 'error', message: "Ouvrez l'application avec Electron." })
+  if (!window.kotatsu) throw new ApiError({ type: 'error', message: t('Open the app with Electron.') })
   const response = await window.kotatsu.invoke(method, args)
   if (!response.ok) throw new ApiError(response.error)
   return response.value as ReturnType<Api[M]>

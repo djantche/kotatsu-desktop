@@ -2,6 +2,7 @@
 // et ne fournit que son identifiant client.
 import { randomBytes } from 'node:crypto'
 import type { TrackerEntry, TrackerResult, TrackerService, TrackerStatus, TrackerUser } from '../shared/types'
+import { t } from '../shared/i18n.ts'
 
 export const REDIRECT_URI = 'http://localhost/kotatsu-desktop'
 
@@ -35,9 +36,9 @@ async function json(fetcher: Fetch, url: string, init: RequestInit = {}): Promis
   const response = await fetcher(url, init)
   const body: any = await response.json().catch(() => null)
   if (!response.ok || body?.errors) {
-    const reason = body?.errors?.[0]?.message ?? body?.message ?? body?.error ?? `erreur ${response.status}`
-    if (response.status === 401) throw new Error('Session expirée : reconnectez le compte.')
-    throw new Error(`Service de suivi : ${reason}`)
+    const reason = body?.errors?.[0]?.message ?? body?.message ?? body?.error ?? t('error {status}', { status: response.status })
+    if (response.status === 401) throw new Error(t('Session expired: sign in to the account again.'))
+    throw new Error(t('Tracking service: {reason}', { reason }))
   }
   return body
 }
@@ -91,13 +92,13 @@ export function anilist(fetcher: Fetch): Service {
       finish: async (redirected) => {
         const params = new URLSearchParams(new URL(redirected).hash.slice(1))
         const access = params.get('access_token')
-        if (!access) throw new Error('Autorisation refusée.')
+        if (!access) throw new Error(t('Authorisation refused.'))
         return { access, expiresAt: Date.now() + Number(params.get('expires_in') ?? 31_536_000) * 1000 }
       },
     }),
     // Les jetons AniList durent un an et ne se renouvellent pas
     refresh: async () => {
-      throw new Error('Session expirée : reconnectez le compte.')
+      throw new Error(t('Session expired: sign in to the account again.'))
     },
     user: async (token) => {
       const { Viewer } = await query(token, '{ Viewer { name avatar { medium } } }')
@@ -193,7 +194,7 @@ export function myanimelist(fetcher: Fetch): Service {
         finish: async (redirected) => {
           const back = new URL(redirected).searchParams
           const code = back.get('code')
-          if (!code || back.get('state') !== state) throw new Error('Autorisation refusée.')
+          if (!code || back.get('state') !== state) throw new Error(t('Authorisation refused.'))
           return token({ client_id: clientId, grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: REDIRECT_URI })
         },
       }

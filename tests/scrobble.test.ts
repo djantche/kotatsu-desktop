@@ -25,7 +25,7 @@ test('AniList lit le jeton dans l’adresse de retour', async () => {
   const flow = anilist(async () => reply({})).authorize('123')
   assert.match(flow.url, /client_id=123&response_type=token/)
   assert.equal((await flow.finish(`${REDIRECT_URI}#access_token=abc&token_type=Bearer&expires_in=3600`)).access, 'abc')
-  await assert.rejects(flow.finish(REDIRECT_URI), /refusée/)
+  await assert.rejects(flow.finish(REDIRECT_URI), /refused/)
 })
 
 test('MyAnimeList échange le code avec le même vérificateur et refuse un état étranger', async () => {
@@ -38,7 +38,7 @@ test('MyAnimeList échange le code avec le même vérificateur et refuse un éta
   const tokens = await flow.finish(`${REDIRECT_URI}?code=c1&state=${asked.get('state')}`)
   assert.equal(tokens.refresh, 'r')
   assert.equal(sent.get('code_verifier'), asked.get('code_challenge'))
-  await assert.rejects(flow.finish(`${REDIRECT_URI}?code=c1&state=autre`), /refusée/)
+  await assert.rejects(flow.finish(`${REDIRECT_URI}?code=c1&state=autre`), /refused/)
 })
 
 test('les statuts et notes sont traduits dans les deux sens', async () => {

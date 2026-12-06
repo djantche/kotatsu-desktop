@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Button } from '../ui'
+import { t } from '../../../shared/i18n'
 
 const cropped = new Map<string, string>()
 
@@ -98,7 +99,7 @@ export function PageImage({ src, cropping, className, style, placeholder, onLoad
   if (state === 'error') {
     return (
       <div className={`flex flex-col items-center justify-center gap-3 p-8 ${placeholder ?? ''}`} onClick={(e) => e.stopPropagation()}>
-        <p className="font-semibold opacity-70">Cette page n’a pas pu être chargée</p>
+        <p className="font-semibold opacity-70">{t('This page could not be loaded')}</p>
         <Button
           icon="refresh"
           onClick={() => {
@@ -106,7 +107,7 @@ export function PageImage({ src, cropping, className, style, placeholder, onLoad
             setAttempt((n) => n + 1)
           }}
         >
-          Réessayer
+          {t('Try again')}
         </Button>
       </div>
     )

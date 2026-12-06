@@ -10,6 +10,7 @@ import {
   isLong, long, mangaFromBackup, mangaToBackup, parseBackupJson, settingsFromAndroid, statsByDay, stringifyBackupJson,
 } from './backup-format'
 import type { ImportSummary } from '../shared/types'
+import { t } from '../shared/i18n.ts'
 
 const FILE_PREFIX = 'kotatsu_desktop_'
 
@@ -119,14 +120,14 @@ export async function importBackup(db: Database, file: string): Promise<ImportSu
       try {
         sections.set(name, parseBackupJson((await zip.entryData(entry)).toString('utf8')))
       } catch (error) {
-        result.errors.push(`${name} : ${(error as Error).message}`)
+        result.errors.push(`${name}: ${(error as Error).message}`)
       }
     }
   } finally {
     await zip.close()
   }
   if (!['history', 'favourites', 'categories', 'bookmarks'].some((name) => sections.has(name))) {
-    throw new Error("Ce fichier n'est pas une sauvegarde Kotatsu")
+    throw new Error(t('This file is not a Kotatsu backup'))
   }
 
   const list = (name: string): any[] => (Array.isArray(sections.get(name)) ? sections.get(name) : [])
@@ -135,7 +136,7 @@ export async function importBackup(db: Database, file: string): Promise<ImportSu
       try {
         work(entry)
       } catch (error) {
-        if (result.errors.length < 20) result.errors.push(`${name} : ${(error as Error).message}`)
+        if (result.errors.length < 20) result.errors.push(`${name}: ${(error as Error).message}`)
       }
     }
   }
@@ -185,8 +186,9 @@ export async function importBackup(db: Database, file: string): Promise<ImportSu
       const mangaId = keep(f.manga)
       let category = categoryIds.get(f.category_id)
       if (category === undefined) {
-        category = byTitle.get('Importés') ?? db.createCategory('Importés')
-        byTitle.set('Importés', category)
+        const imported = t('Imported|category')
+        category = byTitle.get(imported) ?? db.createCategory(imported)
+        byTitle.set(imported, category)
       }
       const changes = db.run('INSERT OR IGNORE INTO favourites VALUES (?, ?, ?)', mangaId, category, f.created_at).changes
       result.favourites += Number(changes)
@@ -234,7 +236,7 @@ export async function importBackup(db: Database, file: string): Promise<ImportSu
       )
       result.stats++
     }
-    if (unreachable) result.errors.push(`${unreachable} lecture(s) de fichiers du téléphone absents de ce PC`)
+    if (unreachable) result.errors.push(t('{n} reading(s) of phone files that are not on this PC', { n: unreachable }))
 
     const first = (name: string) => (Array.isArray(sections.get(name)) ? sections.get(name)[0] : sections.get(name))
     const android = first('settings')

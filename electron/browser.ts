@@ -2,6 +2,7 @@
 // observer les requêtes d'une page, passer les vérifications CloudFlare et connecter un compte.
 import { BrowserWindow, session, type Cookie, type Session, type WebContents } from 'electron'
 import { matchesFilterScript } from './predicate'
+import { t } from '../shared/i18n.ts'
 
 const PARTITION = 'persist:sources'
 
@@ -207,7 +208,7 @@ export async function solveChallenge(
     height: 760,
     parent: parent ?? undefined,
     autoHideMenuBar: true,
-    title: 'Vérification CloudFlare',
+    title: t('CloudFlare check'),
   })
   let solved = false
   let passes = 0

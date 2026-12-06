@@ -3,8 +3,12 @@ import { BrowserWindow, net, safeStorage } from 'electron'
 import type { TrackerAccount, TrackerEntry, TrackerLink, TrackerResult, TrackerService } from '../shared/types'
 import type { Database } from './db'
 import { progressPatch, REDIRECT_URI, SERVICES, type Service, type Tokens } from './scrobble'
+import { t } from '../shared/i18n.ts'
 
 const NAMES: TrackerService[] = ['anilist', 'mal']
+
+/** Identifiants fournis avec l'application (voir scripts/electron.mjs) : rien à configurer pour ces services. */
+const BUILT_IN: Partial<Record<TrackerService, string>> = { anilist: process.env.ANILIST_CLIENT_ID }
 
 interface Stored {
   clientId?: string
@@ -41,7 +45,7 @@ export class Accounts {
 
   private async token(service: TrackerService): Promise<string> {
     const { tokens, clientId } = this.stored(service)
-    if (!tokens || !clientId) throw new Error('Compte non connecté (Réglages → Suivi).')
+    if (!tokens || !clientId) throw new Error(t('Account not connected (Settings → Tracking).'))
     let open: Tokens = JSON.parse(tokens.sealed ? safeStorage.decryptString(Buffer.from(tokens.value, 'base64')) : tokens.value)
     if (open.expiresAt < Date.now() + 60_000) {
       open = await this.services[service].refresh(clientId, open)
@@ -53,13 +57,13 @@ export class Accounts {
   list(): TrackerAccount[] {
     return NAMES.map((service) => {
       const { clientId, user, tokens } = this.stored(service)
-      return { service, clientId: clientId ?? '', user: tokens ? (user ?? null) : null, redirectUri: REDIRECT_URI }
+      return { service, builtIn: !!BUILT_IN[service], clientId: clientId ?? '', user: tokens ? (user ?? null) : null, redirectUri: REDIRECT_URI }
     })
   }
 
   async login(service: TrackerService, clientId: string): Promise<TrackerAccount> {
-    const id = clientId.trim()
-    if (!id) throw new Error('Indiquez d’abord l’identifiant client.')
+    const id = BUILT_IN[service] || clientId.trim()
+    if (!id) throw new Error(t('Enter the client ID first.'))
     this.save(service, { clientId: id })
     const authorization = this.services[service].authorize(id)
     const redirected = await this.prompt(authorization.url)
@@ -77,7 +81,7 @@ export class Accounts {
         height: 760,
         parent: this.window() ?? undefined,
         autoHideMenuBar: true,
-        title: 'Connexion',
+        title: t('Sign-in|window'),
         webPreferences: { partition: 'persist:tracker', sandbox: true, contextIsolation: true, nodeIntegration: false },
       })
       let done = false
@@ -92,7 +96,7 @@ export class Accounts {
       popup.webContents.on('will-navigate', (e, target) => watch(e, target))
       popup.webContents.on('did-navigate', (_e, target) => watch(null, target))
       popup.webContents.on('did-fail-load', (_e, _code, _reason, target) => watch(null, target))
-      popup.on('closed', () => !done && reject(new Error('Connexion annulée.')))
+      popup.on('closed', () => !done && reject(new Error(t('Sign-in cancelled.'))))
       void popup.loadURL(url).catch(() => {})
     })
   }
@@ -130,7 +134,7 @@ export class Accounts {
 
   async update(mangaId: string, service: TrackerService, patch: Partial<TrackerEntry>): Promise<TrackerLink> {
     const current = this.links(mangaId).find((l) => l.service === service)
-    if (!current) throw new Error('Ce manga n’est pas suivi.')
+    if (!current) throw new Error(t('This manga is not tracked.'))
     // Un manga qu'on ajoute à sa liste a besoin d'un état
     const complete = current.status === null && !patch.status ? { ...patch, status: 'reading' as const } : patch
     const entry = await this.services[service].save(await this.token(service), current.id, complete)

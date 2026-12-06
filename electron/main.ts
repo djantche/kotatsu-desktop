@@ -14,6 +14,7 @@ import { IMAGE_SCHEME, loadImage, registerImageProtocol, trimCache } from './ima
 import { cacheRoot, userDirs } from './paths'
 import { Sources } from './sources'
 import { Tracker } from './tracker'
+import { resolveLocale, setLocale, t, tn } from '../shared/i18n.ts'
 
 const root = path.join(__dirname, '..')
 const devUrl = process.env.KOTATSU_DEV_URL
@@ -118,7 +119,7 @@ function main(): void {
     onHostCall: async (method, params) => {
       if (method === 'evaluateJs') return evaluateJs(params)
       if (method === 'intercept') return intercept(params)
-      throw new Error(`Appel inconnu : ${method}`)
+      throw new Error(t('Unknown call: {method}', { method }))
     },
   })
 
@@ -144,6 +145,9 @@ function main(): void {
     )
   }
 
+  const applyLocale = () => setLocale(resolveLocale(settings().language, [...app.getPreferredSystemLanguages(), app.getLocale()]))
+  applyLocale()
+
   const applyWindowSettings = () => {
     const s = settings()
     nativeTheme.themeSource = s.theme
@@ -152,6 +156,7 @@ function main(): void {
 
   const applySettings = async (patch: Partial<Settings>): Promise<Settings> => {
     const next = db.updateSettings(patch)
+    applyLocale()
     applyWindowSettings()
     await applyProxy()
     await engine.call('setNetwork', networkSettings())
@@ -181,7 +186,7 @@ function main(): void {
       if (s.trackerNotifications && !hidden && Notification.isSupported()) {
         const notification = new Notification({
           title: db.shown(manga).title,
-          body: count === 1 ? '1 nouveau chapitre' : `${count} nouveaux chapitres`,
+          body: tn(count, '{n} new chapter', '{n} new chapters'),
         })
         notification.on('click', () => {
           window?.show()
@@ -210,13 +215,13 @@ function main(): void {
     lock,
   }
   const handlers = createHandlers(context)
-  const openWhenLocked = new Set<ApiMethod>(['app.locked', 'app.unlock', 'settings.get'])
+  const openWhenLocked = new Set<ApiMethod>(['app.locked', 'app.locale', 'app.unlock', 'settings.get'])
 
   ipcMain.handle('api', async (event, method: ApiMethod, args: unknown[]): Promise<ApiResponse<unknown>> => {
     try {
-      if (event.sender !== window?.webContents) throw new Error('Appel refusé')
-      if (!Object.hasOwn(handlers, method)) throw new Error(`Méthode inconnue : ${method}`)
-      if (lock.locked && !openWhenLocked.has(method)) throw new Error('Application verrouillée')
+      if (event.sender !== window?.webContents) throw new Error(t('Call refused'))
+      if (!Object.hasOwn(handlers, method)) throw new Error(t('Unknown method: {method}', { method }))
+      if (lock.locked && !openWhenLocked.has(method)) throw new Error(t('The app is locked'))
       const handler = handlers[method] as (...a: unknown[]) => unknown
       return { ok: true, value: await handler(...args) }
     } catch (error) {
@@ -259,8 +264,8 @@ function main(): void {
       if (settings().confirmExit && !confirmed) {
         const choice = dialog.showMessageBoxSync(window!, {
           type: 'question',
-          message: 'Quitter Kotatsu ?',
-          buttons: ['Quitter', 'Annuler'],
+          message: t('Quit Kotatsu?'),
+          buttons: [t('Quit'), t('Cancel')],
           cancelId: 1,
         })
         if (choice === 1) return event.preventDefault()
@@ -294,7 +299,7 @@ function main(): void {
       }
       await periodicBackup(db)
     } catch (error) {
-      console.error('Tâche de fond :', error)
+      console.error('Background task:', error)
     }
   }
 

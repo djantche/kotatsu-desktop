@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode 
 import type { AppError } from '../../shared/types'
 import { call } from '@/lib/api'
 import { Icon, type IconName } from './icons'
+import { t } from '../../shared/i18n'
 
 const VARIANTS = {
   primary: 'bg-accent text-white hover:brightness-110',
@@ -63,7 +64,7 @@ export function Page({ title, subtitle, actions, onBack, children }: {
       <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
         {/* Sous cette largeur de titre, les actions passent à la ligne au lieu de l'écraser */}
         <div className="flex min-w-0 grow basis-72 items-start gap-3">
-          {onBack && <IconButton icon="back" label="Retour" onClick={onBack} className="bg-soft" />}
+          {onBack && <IconButton icon="back" label={t('Back')} onClick={onBack} className="bg-soft" />}
           <div className="min-w-0">
             <h1 className="truncate text-[28px] leading-tight font-extrabold tracking-tight">{title}</h1>
             {subtitle && <p className="mt-1 text-muted">{subtitle}</p>}
@@ -171,7 +172,7 @@ export function Modal({ title, onClose, children, footer, wide }: {
       >
         <header className="flex items-center justify-between gap-3 px-6 pt-5 pb-3">
           <h2 className="truncate text-lg font-bold">{title}</h2>
-          <IconButton icon="close" label="Fermer" onClick={onClose} />
+          <IconButton icon="close" label={t('Close')} onClick={onClose} />
         </header>
         <div className="min-h-0 overflow-y-auto px-6 pb-5">{children}</div>
         {footer && <footer className="flex flex-wrap justify-end gap-2 border-t border-line px-6 py-4">{footer}</footer>}
@@ -207,7 +208,7 @@ export function MenuList({ items, onDone }: { items: MenuItem[]; onDone: () => v
   ))
 }
 
-export function Menu({ items, icon = 'more', label = 'Plus d’actions' }: { items: MenuItem[]; icon?: IconName; label?: string }) {
+export function Menu({ items, icon = 'more', label = t('More actions') }: { items: MenuItem[]; icon?: IconName; label?: string }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -228,7 +229,7 @@ export function Menu({ items, icon = 'more', label = 'Plus d’actions' }: { ite
   )
 }
 
-export function Spinner({ label = 'Chargement' }: { label?: string }) {
+export function Spinner({ label = t('Loading') }: { label?: string }) {
   return (
     <div role="status" className="flex items-center justify-center py-16">
       <span className="size-7 animate-spin rounded-full border-[3px] border-softer border-t-accent" />
@@ -254,15 +255,15 @@ export function ErrorView({ error, onRetry }: { error: AppError; onRetry: () => 
   const [busy, setBusy] = useState(false)
   const actionable = (error.type === 'cloudflare' || error.type === 'browser') && error.url
   const title: Record<AppError['type'], string> = {
-    cloudflare: 'Vérification requise',
-    blocked: 'Accès bloqué par le site',
-    browser: 'Le site demande une action',
-    auth: 'Connexion requise',
-    rate_limit: 'Trop de requêtes',
-    not_found: 'Introuvable',
-    unavailable: 'Contenu indisponible',
-    network: 'Problème de réseau',
-    error: 'Quelque chose a échoué',
+    cloudflare: t('Check required'),
+    blocked: t('Access blocked by the site'),
+    browser: t('The site needs an action'),
+    auth: t('Sign-in required'),
+    rate_limit: t('Too many requests'),
+    not_found: t('Not found'),
+    unavailable: t('Content unavailable'),
+    network: t('Network problem'),
+    error: t('Something went wrong'),
   }
   const resolve = async () => {
     setBusy(true)
@@ -289,16 +290,16 @@ export function ErrorView({ error, onRetry }: { error: AppError; onRetry: () => 
       <div className="flex gap-2">
         {actionable && (
           <Button variant="primary" onClick={resolve} disabled={busy}>
-            Ouvrir et résoudre
+            {t('Open and solve')}
           </Button>
         )}
         {error.type === 'auth' && (
           <Button variant="primary" onClick={signIn} disabled={busy}>
-            Se connecter
+            {t('Sign in')}
           </Button>
         )}
         <Button icon="refresh" onClick={onRetry} disabled={busy}>
-          Réessayer
+          {t('Try again')}
         </Button>
       </div>
     </Empty>

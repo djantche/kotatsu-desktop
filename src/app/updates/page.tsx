@@ -7,6 +7,7 @@ import { useAction } from '@/components/shell'
 import { Button, Empty, ErrorView, Page, Spinner } from '@/components/ui'
 import { call, useQuery } from '@/lib/api'
 import { formatDate, mangaHref } from '@/lib/format'
+import { t } from '../../../shared/i18n'
 
 export default function UpdatesPage() {
   const run = useAction()
@@ -24,14 +25,14 @@ export default function UpdatesPage() {
     })
   return (
     <Page
-      title="Nouveautés"
-      subtitle="Les chapitres sortis dans vos favoris suivis."
+      title={t('Updates')}
+      subtitle={t('Chapters released in your tracked favourites.')}
       actions={
         <>
           <Button variant="primary" icon="refresh" disabled={checking} onClick={check}>
-            {checking ? 'Vérification…' : 'Vérifier maintenant'}
+            {checking ? t('Checking…') : t('Check now')}
           </Button>
-          {!!query.data?.length && <Button onClick={() => run(() => call('updates.clear'))}>Tout marquer comme vu</Button>}
+          {!!query.data?.length && <Button onClick={() => run(() => call('updates.clear'))}>{t('Mark all as seen')}</Button>}
         </>
       }
     >
@@ -40,8 +41,8 @@ export default function UpdatesPage() {
       ) : !query.data ? (
         <Spinner />
       ) : query.data.length === 0 ? (
-        <Empty icon="bell" title="Vous êtes à jour">
-          <p>Les nouveaux chapitres de vos favoris apparaîtront ici.</p>
+        <Empty icon="bell" title={t('You are up to date')}>
+          <p>{t('New chapters of your favourites will appear here.')}</p>
         </Empty>
       ) : (
         <ul className="grid gap-3 lg:grid-cols-2">

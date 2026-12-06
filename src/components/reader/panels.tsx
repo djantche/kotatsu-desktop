@@ -2,38 +2,39 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Chapter, ColorFilter, ReaderMode, ReaderPage, ScaleMode, Settings, TapAction } from '../../../shared/types'
-import { chapterTitle, formatDate, thumbSrc } from '@/lib/format'
+import { chapterTitle, formatDate, localize, thumbSrc } from '@/lib/format'
 import { Icon, type IconName } from '../icons'
 import { Button, IconButton, Input, Kbd, Modal, Segmented, Select, Slider, Toggle, type Option } from '../ui'
+import { t, tx } from '../../../shared/i18n'
 
 // ---- Valeurs partagées avec les réglages ----
 
 export const MODES: Option<ReaderMode>[] = [
-  { value: 'standard', label: 'Gauche à droite', short: 'Classique', icon: 'arrowRight', hint: 'Bandes dessinées, comics' },
-  { value: 'reversed', label: 'Manga', icon: 'arrowLeft', hint: 'De droite à gauche' },
-  { value: 'vertical', label: 'Vertical', icon: 'arrowDown', hint: 'Une page sous l’autre' },
-  { value: 'webtoon', label: 'Webtoon', icon: 'strip', hint: 'Défilement continu' },
+  { value: 'standard', label: 'Left to right', short: 'Standard', icon: 'arrowRight', hint: 'Comics and western books' },
+  { value: 'reversed', label: 'Manga', icon: 'arrowLeft', hint: 'Right to left' },
+  { value: 'vertical', label: 'Vertical', icon: 'arrowDown', hint: 'One page below another' },
+  { value: 'webtoon', label: 'Webtoon', icon: 'strip', hint: 'Continuous scrolling' },
 ]
 
 export const SCALES: Option<ScaleMode>[] = [
-  { value: 'fit-center', label: 'Page entière', short: 'Entière', icon: 'page' },
-  { value: 'fit-width', label: 'Largeur', icon: 'fitWidth' },
-  { value: 'fit-height', label: 'Hauteur', icon: 'fitHeight' },
-  { value: 'original', label: 'Taille réelle', short: 'Réelle', icon: 'actualSize' },
+  { value: 'fit-center', label: 'Whole page', short: 'Whole', icon: 'page' },
+  { value: 'fit-width', label: 'Width', icon: 'fitWidth' },
+  { value: 'fit-height', label: 'Height', icon: 'fitHeight' },
+  { value: 'original', label: 'Actual size', short: 'Actual', icon: 'actualSize' },
 ]
 
 export const BACKGROUNDS: { value: Settings['readerBackground']; label: string; swatch: string }[] = [
-  { value: 'default', label: 'Thème', swatch: 'var(--frame)' },
-  { value: 'white', label: 'Blanc', swatch: '#ffffff' },
-  { value: 'gray', label: 'Gris', swatch: '#404040' },
-  { value: 'black', label: 'Noir', swatch: '#000000' },
+  { value: 'default', label: 'Theme', swatch: 'var(--frame)' },
+  { value: 'white', label: 'White', swatch: '#ffffff' },
+  { value: 'gray', label: 'Grey', swatch: '#404040' },
+  { value: 'black', label: 'Black', swatch: '#000000' },
 ]
 
 export const TAP_ACTIONS: Option<TapAction>[] = [
-  { value: 'prev', label: 'Précédente', icon: 'back' },
-  { value: 'next', label: 'Suivante', icon: 'forward' },
+  { value: 'prev', label: 'Previous', icon: 'back' },
+  { value: 'next', label: 'Next', icon: 'forward' },
   { value: 'menu', label: 'Menu', icon: 'list' },
-  { value: 'none', label: 'Rien', icon: 'close' },
+  { value: 'none', label: 'Nothing', icon: 'close' },
 ]
 
 /** Les neuf zones de la page : chacune ouvre une liste de ses actions possibles. */
@@ -45,12 +46,12 @@ export function TapGrid({ value, onChange, className = '' }: { value: TapAction[
           key={i}
           stacked
           align="center"
-          label={`Zone ${i + 1}`}
+          label={`${t('Zone')} ${i + 1}`}
           className={`h-14 w-full !border-transparent ${
             action === 'next' ? '!bg-accent/12 !text-accent' : action === 'prev' ? '!bg-surface' : action === 'menu' ? '!bg-softer' : '!bg-transparent !text-muted'
           }`}
           value={action}
-          options={TAP_ACTIONS}
+          options={localize(TAP_ACTIONS)}
           onChange={(next) => onChange(value.map((a, j) => (i === j ? next : a)))}
         />
       ))}
@@ -65,72 +66,72 @@ export const SHORTCUTS: { title: string; icon: IconName; keys: [string[], string
     title: 'Navigation',
     icon: 'arrowRight',
     keys: [
-      [['→', '←'], 'Page suivante, précédente (selon le sens)'],
-      [['Espace', 'Maj Espace'], 'Page suivante, précédente'],
-      [['↓', '↑'], 'Défiler ou changer de page'],
-      [['Origine', 'Fin'], 'Première, dernière page'],
-      [['G'], 'Aller à la page…'],
-      [['N', 'P'], 'Chapitre suivant, précédent'],
-      [[']', '['], 'Chapitre suivant, précédent'],
+      [['→', '←'], 'Next, previous page (follows the direction)'],
+      [['Space', 'Shift Space'], 'Next, previous page'],
+      [['↓', '↑'], 'Scroll or turn the page'],
+      [['Home', 'End'], 'First, last page'],
+      [['G'], 'Go to page…'],
+      [['N', 'P'], 'Next, previous chapter'],
+      [[']', '['], 'Next, previous chapter'],
     ],
   },
   {
-    title: 'Affichage',
+    title: 'Display',
     icon: 'monitor',
     keys: [
-      [['M'], 'Changer de mode de lecture'],
+      [['M'], 'Change reading mode'],
       [['D'], 'Double page'],
-      [['X'], 'Décaler les doubles pages'],
-      [['A'], 'Changer d’ajustement'],
-      [['R', 'Maj R'], 'Pivoter'],
-      [['+', '−', '0'], 'Zoom, taille normale'],
-      [['Ctrl molette'], 'Zoom'],
-      [['L'], 'Loupe'],
-      [['Molette', 'Maj molette'], 'Loupe : grossissement, taille'],
-      [['F', 'F11'], 'Plein écran'],
+      [['X'], 'Shift double pages'],
+      [['A'], 'Change fit'],
+      [['R', 'Shift R'], 'Rotate'],
+      [['+', '−', '0'], 'Zoom, normal size'],
+      [['Ctrl wheel'], 'Zoom'],
+      [['L'], 'Magnifier'],
+      [['Wheel', 'Shift wheel'], 'Magnifier: zoom, size'],
+      [['F', 'F11'], 'Full screen'],
     ],
   },
   {
-    title: 'Panneaux',
+    title: 'Panels',
     icon: 'layers',
     keys: [
-      [['C'], 'Chapitres'],
-      [['T'], 'Vignettes des pages'],
-      [['O'], 'Réglages du lecteur'],
-      [['H'], 'Masquer l’interface'],
-      [['I'], 'Barre d’information'],
-      [['?'], 'Cette aide'],
+      [['C'], 'Chapters'],
+      [['T'], 'Page thumbnails'],
+      [['O'], 'Reader settings'],
+      [['H'], 'Hide the interface'],
+      [['I'], 'Info bar'],
+      [['?'], 'This help'],
     ],
   },
   {
     title: 'Actions',
     icon: 'bookmark',
     keys: [
-      [['B'], 'Signet sur la page'],
-      [['S'], 'Défilement automatique'],
-      [['Ctrl S'], 'Enregistrer la page'],
-      [['Échap'], 'Fermer, quitter le lecteur'],
+      [['B'], 'Bookmark the page'],
+      [['S'], 'Auto-scroll'],
+      [['Ctrl S'], 'Save the page'],
+      [['Esc'], 'Close, leave the reader'],
     ],
   },
 ]
 
 export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
   return (
-    <Modal title="Raccourcis clavier" wide onClose={onClose}>
+    <Modal title={t('Keyboard shortcuts')} wide onClose={onClose}>
       <div className="grid gap-x-8 gap-y-6 pb-2 sm:grid-cols-2">
         {SHORTCUTS.map((group) => (
           <section key={group.title}>
             <h3 className="mb-2 flex items-center gap-2 text-xs font-bold tracking-wider text-muted uppercase">
               <Icon name={group.icon} size={14} />
-              {group.title}
+              {tx(group.title)}
             </h3>
             <ul className="flex flex-col gap-1.5">
               {group.keys.map(([keys, text]) => (
                 <li key={text + keys.join()} className="flex items-center justify-between gap-3 text-[13px]">
-                  <span>{text}</span>
+                  <span>{tx(text)}</span>
                   <span className="flex shrink-0 gap-1">
                     {keys.map((k) => (
-                      <Kbd key={k}>{k}</Kbd>
+                      <Kbd key={k}>{tx(k)}</Kbd>
                     ))}
                   </span>
                 </li>
@@ -161,7 +162,7 @@ export function Drawer({ title, icon, side, onClose, children, header }: {
       <header className="flex items-center gap-2 px-5 pt-4 pb-2">
         {icon && <Icon name={icon} className="text-accent" />}
         <h2 className="flex-1 font-bold">{title}</h2>
-        <IconButton icon="close" label="Fermer (Échap)" onClick={onClose} />
+        <IconButton icon="close" label={t('Close (Esc)')} onClick={onClose} />
       </header>
       {header}
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">{children}</div>
@@ -187,7 +188,7 @@ export function ChapterList({ chapters, current, downloaded, readUntil, onSelect
     <>
       {chapters.length > 12 && (
         <div className="sticky top-0 z-10 bg-raised/95 px-1 pb-2 backdrop-blur">
-          <Input placeholder="Chercher un chapitre" className="!h-9 w-full" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input placeholder={t('Search a chapter')} className="!h-9 w-full" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
       )}
       {shown.map((c) => {
@@ -237,8 +238,8 @@ export function Thumbnails({ pages, current, reversed, onSelect, onClose }: {
     <div className="animate-fade absolute inset-0 z-40 flex flex-col bg-black/75 backdrop-blur-md" onClick={onClose}>
       <header className="flex items-center gap-3 px-6 pt-5 pb-3 text-white">
         <Icon name="grid" />
-        <h2 className="flex-1 font-bold">Pages · {pages.length}</h2>
-        <button type="button" onClick={onClose} className="rounded-xl p-2 text-white/70 hover:bg-white/10 hover:text-white" title="Fermer (Échap)">
+        <h2 className="flex-1 font-bold">{t('Pages')} · {pages.length}</h2>
+        <button type="button" onClick={onClose} className="rounded-xl p-2 text-white/70 hover:bg-white/10 hover:text-white" title={t('Close (Esc)')}>
           <Icon name="close" />
         </button>
       </header>
@@ -271,7 +272,7 @@ export function GoToPage({ count, current, onGo, onClose }: { count: number; cur
   const page = Number(value)
   const valid = Number.isInteger(page) && page >= 1 && page <= count
   return (
-    <Modal title="Aller à la page" onClose={onClose}>
+    <Modal title={t('Go to page')} onClose={onClose}>
       <form
         className="flex items-center gap-2 pb-1"
         onSubmit={(e) => {
@@ -282,9 +283,9 @@ export function GoToPage({ count, current, onGo, onClose }: { count: number; cur
         }}
       >
         <Input autoFocus inputMode="numeric" className="w-24 text-center text-lg font-bold" value={value} onFocus={(e) => e.target.select()} onChange={(e) => setValue(e.target.value.replace(/\D/g, ''))} />
-        <span className="flex-1 text-muted">sur {count}</span>
+        <span className="flex-1 text-muted">{t('of {total}', { total: count })}</span>
         <Button type="submit" variant="primary" disabled={!valid}>
-          Aller
+          {t('Go')}
         </Button>
       </form>
     </Modal>
@@ -339,9 +340,9 @@ export interface ReaderOptionsProps {
 type Tab = 'display' | 'navigation' | 'colors' | 'interface'
 
 const TABS: Option<Tab>[] = [
-  { value: 'display', label: 'Affichage', icon: 'book' },
-  { value: 'navigation', label: 'Commandes', short: 'Clics', icon: 'tap' },
-  { value: 'colors', label: 'Couleurs', icon: 'palette' },
+  { value: 'display', label: 'Display', icon: 'book' },
+  { value: 'navigation', label: 'Controls', short: 'Clicks', icon: 'tap' },
+  { value: 'colors', label: 'Colours', icon: 'palette' },
   { value: 'interface', label: 'Interface', icon: 'monitor' },
 ]
 
@@ -354,27 +355,32 @@ export function ReaderOptions(p: ReaderOptionsProps) {
   const paged = p.mode !== 'webtoon'
   return (
     <div className="flex flex-col">
-      <Segmented stacked value={tab} options={TABS} onChange={setTab} label="Catégorie" className="sticky top-0 z-10 mb-4" />
+      <Segmented stacked value={tab} options={localize(TABS)} onChange={setTab} label={t('Category')} className="sticky top-0 z-10 mb-4" />
 
       {tab === 'display' && (
         <>
-          <Group title="Mode de lecture">
-            <Segmented stacked value={p.mode} options={MODES} onChange={p.setMode} label="Mode de lecture" />
-            <p className="mt-1.5 px-1 text-xs text-muted">{MODES.find((m) => m.value === p.mode)?.hint} · touche M</p>
+          <Group title={t('Reading mode')}>
+            <Segmented stacked value={p.mode} options={localize(MODES)} onChange={p.setMode} label={t('Reading mode')} />
+            <p className="mt-1.5 px-1 text-xs text-muted">{tx(MODES.find((m) => m.value === p.mode)?.hint ?? '')} · {t('M key')}</p>
           </Group>
           {paged ? (
             <Group title="Pages">
-              <Row label="Double page" icon="book" hint="Touche D">
-                <Toggle label="Double page" checked={s.doublePage} onChange={(v) => update({ doublePage: v })} />
+              <Row label={t('Double page')} icon="book" hint={t('D key')}>
+                <Toggle label={t('Double page')} checked={s.doublePage} onChange={(v) => update({ doublePage: v })} />
               </Row>
               {s.doublePage && (
-                <Row label="Couverture seule" icon="spread" hint="Touche X pour décaler">
-                  <Toggle label="Couverture seule" checked={s.singleCover} onChange={(v) => update({ singleCover: v })} />
+                <Row label={t('Cover alone')} icon="spread" hint={t('X key to shift')}>
+                  <Toggle label={t('Cover alone')} checked={s.singleCover} onChange={(v) => update({ singleCover: v })} />
                 </Row>
               )}
-              <p className="mt-2 mb-1.5 text-xs font-semibold text-muted">Ajustement · touche A</p>
-              <Segmented stacked value={s.scaleMode} options={SCALES} onChange={(v) => update({ scaleMode: v })} label="Ajustement" />
-              <p className="mt-3 mb-1.5 text-xs font-semibold text-muted">Rotation · touches R et Maj R</p>
+              {s.doublePage && (
+                <Row label={t('Wide pages alone')} icon="page">
+                  <Toggle label={t('Wide pages alone')} checked={s.wideAlone} onChange={(v) => update({ wideAlone: v })} />
+                </Row>
+              )}
+              <p className="mt-2 mb-1.5 text-xs font-semibold text-muted">{t('Fit · A key')}</p>
+              <Segmented stacked value={s.scaleMode} options={localize(SCALES)} onChange={(v) => update({ scaleMode: v })} label={t('Fit')} />
+              <p className="mt-3 mb-1.5 text-xs font-semibold text-muted">{t('Rotation · R and Shift R keys')}</p>
               <Segmented
                 stacked
                 value={p.rotation}
@@ -388,18 +394,18 @@ export function ReaderOptions(p: ReaderOptionsProps) {
             </Group>
           ) : (
             <Group title="Webtoon">
-              <p className="mb-1 text-xs font-semibold text-muted">Largeur</p>
-              <Slider label="Largeur" min={25} max={100} step={5} value={s.webtoonZoom} format={(v) => `${v} %`} onChange={(v) => update({ webtoonZoom: v })} />
-              <Row label="Espaces entre les pages" icon="strip">
-                <Toggle label="Espaces entre les pages" checked={s.webtoonGaps} onChange={(v) => update({ webtoonGaps: v })} />
+              <p className="mb-1 text-xs font-semibold text-muted">{t('Width')}</p>
+              <Slider label={t('Width')} min={25} max={100} step={5} value={s.webtoonZoom} format={(v) => `${v} %`} onChange={(v) => update({ webtoonZoom: v })} />
+              <Row label={t('Gaps between pages')} icon="strip">
+                <Toggle label={t('Gaps between pages')} checked={s.webtoonGaps} onChange={(v) => update({ webtoonGaps: v })} />
               </Row>
             </Group>
           )}
-          <Group title="Page">
-            <Row label="Rogner les marges" icon="crop">
-              <Toggle label="Rogner les marges" checked={s.cropPages} onChange={(v) => update({ cropPages: v })} />
+          <Group title={t('Page')}>
+            <Row label={t('Crop margins')} icon="crop">
+              <Toggle label={t('Crop margins')} checked={s.cropPages} onChange={(v) => update({ cropPages: v })} />
             </Row>
-            <p className="mt-2 mb-1.5 text-xs font-semibold text-muted">Fond</p>
+            <p className="mt-2 mb-1.5 text-xs font-semibold text-muted">{t('Background')}</p>
             <div className="grid grid-cols-4 gap-2">
               {BACKGROUNDS.map((b) => (
                 <button
@@ -411,7 +417,7 @@ export function ReaderOptions(p: ReaderOptionsProps) {
                   }`}
                 >
                   <span className="size-7 rounded-full border border-line shadow-inner" style={{ background: b.swatch }} />
-                  {b.label}
+                  {tx(b.label)}
                 </button>
               ))}
             </div>
@@ -421,37 +427,37 @@ export function ReaderOptions(p: ReaderOptionsProps) {
 
       {tab === 'navigation' && (
         <>
-          <Group title="Zones cliquables">
+          <Group title={t('Tap zones')}>
             <TapGrid value={s.tapGrid} onChange={(tapGrid) => update({ tapGrid })} />
-            <Row label="Inverser les commandes" icon="swap">
-              <Toggle label="Inverser les commandes" checked={s.invertControls} onChange={(v) => update({ invertControls: v })} />
+            <Row label={t('Invert controls')} icon="swap">
+              <Toggle label={t('Invert controls')} checked={s.invertControls} onChange={(v) => update({ invertControls: v })} />
             </Row>
           </Group>
-          <Group title="Loupe">
-            <Row label="Activer" icon="loupe" hint="Touche L">
-              <Toggle label="Loupe" checked={p.loupe} onChange={p.setLoupe} />
+          <Group title={t('Magnifier')}>
+            <Row label={t('Enable')} icon="loupe" hint={t('L key')}>
+              <Toggle label={t('Magnifier')} checked={p.loupe} onChange={p.setLoupe} />
             </Row>
-            <p className="mb-1 text-xs font-semibold text-muted">Taille</p>
-            <Slider label="Taille de la loupe" min={240} max={900} step={60} value={s.loupeSize} format={(v) => `${v} px`} onChange={(v) => update({ loupeSize: v })} />
-            <p className="mt-3 mb-1 text-xs font-semibold text-muted">Grossissement</p>
-            <Slider label="Grossissement" min={1.5} max={6} step={0.5} value={s.loupeZoom} format={(v) => `× ${v}`} onChange={(v) => update({ loupeZoom: v })} />
+            <p className="mb-1 text-xs font-semibold text-muted">{t('Size')}</p>
+            <Slider label={t('Magnifier size')} min={240} max={900} step={60} value={s.loupeSize} format={(v) => `${v} px`} onChange={(v) => update({ loupeSize: v })} />
+            <p className="mt-3 mb-1 text-xs font-semibold text-muted">{t('Magnification')}</p>
+            <Slider label={t('Magnification')} min={1.5} max={6} step={0.5} value={s.loupeZoom} format={(v) => `× ${v}`} onChange={(v) => update({ loupeZoom: v })} />
           </Group>
-          <Group title="Défilement automatique">
-            <Row label="Activer" icon="play" hint="Touche S">
-              <Toggle label="Défilement automatique" checked={p.autoScroll} onChange={p.setAutoScroll} />
+          <Group title={t('Auto-scroll')}>
+            <Row label={t('Enable')} icon="play" hint={t('S key')}>
+              <Toggle label={t('Auto-scroll')} checked={p.autoScroll} onChange={p.setAutoScroll} />
             </Row>
-            <p className="mb-1 text-xs font-semibold text-muted">Vitesse</p>
-            <Slider label="Vitesse" min={1} max={10} value={p.speed} format={(v) => `Vitesse ${v}`} onChange={p.setSpeed} />
+            <p className="mb-1 text-xs font-semibold text-muted">{t('Speed')}</p>
+            <Slider label={t('Speed')} min={1} max={10} value={p.speed} format={(v) => `${t('Speed')} ${v}`} onChange={p.setSpeed} />
           </Group>
-          <Group title="Chargement">
-            <Row label="Pages préparées à l’avance" icon="layers">
+          <Group title={t('Loading')}>
+            <Row label={t('Pages prepared in advance')} icon="layers">
               <Select
                 small
                 align="end"
                 className="w-24"
                 value={s.preloadPages}
                 onChange={(v) => update({ preloadPages: v })}
-                options={[0, 2, 4, 8, 15].map((n) => ({ value: n, label: n ? String(n) : 'Aucune' }))}
+                options={[0, 2, 4, 8, 15].map((n) => ({ value: n, label: n ? String(n) : t('None|f') }))}
               />
             </Row>
           </Group>
@@ -460,33 +466,33 @@ export function ReaderOptions(p: ReaderOptionsProps) {
 
       {tab === 'colors' && (
         <>
-          <Group title="Portée">
-            <Row label="Pour ce manga seulement" icon="book">
-              <Toggle label="Pour ce manga seulement" checked={p.filterForManga} onChange={p.setFilterForManga} />
+          <Group title={t('Scope')}>
+            <Row label={t('For this manga only')} icon="book">
+              <Toggle label={t('For this manga only')} checked={p.filterForManga} onChange={p.setFilterForManga} />
             </Row>
           </Group>
-          <Group title="Réglages">
+          <Group title={t('Settings')}>
             <p className="mb-1 flex items-center gap-2 text-xs font-semibold text-muted">
-              <Icon name="sun" size={14} /> Luminosité
+              <Icon name="sun" size={14} />{' '}{t('Brightness')}
             </p>
-            <Slider label="Luminosité" min={-0.6} max={0.6} step={0.05} value={filter.brightness} format={percent} onChange={(v) => setFilter({ ...filter, brightness: v })} />
+            <Slider label={t('Brightness')} min={-0.6} max={0.6} step={0.05} value={filter.brightness} format={percent} onChange={(v) => setFilter({ ...filter, brightness: v })} />
             <p className="mt-3 mb-1 flex items-center gap-2 text-xs font-semibold text-muted">
-              <Icon name="contrast" size={14} /> Contraste
+              <Icon name="contrast" size={14} />{' '}{t('Contrast')}
             </p>
-            <Slider label="Contraste" min={-0.6} max={0.6} step={0.05} value={filter.contrast} format={percent} onChange={(v) => setFilter({ ...filter, contrast: v })} />
+            <Slider label={t('Contrast')} min={-0.6} max={0.6} step={0.05} value={filter.contrast} format={percent} onChange={(v) => setFilter({ ...filter, contrast: v })} />
             <div className="mt-3">
-              <Row label="Inverser" icon="contrast">
-                <Toggle label="Inverser" checked={filter.inverted} onChange={(v) => setFilter({ ...filter, inverted: v })} />
+              <Row label={t('Invert')} icon="contrast">
+                <Toggle label={t('Invert')} checked={filter.inverted} onChange={(v) => setFilter({ ...filter, inverted: v })} />
               </Row>
-              <Row label="Niveaux de gris" icon="palette">
-                <Toggle label="Niveaux de gris" checked={filter.grayscale} onChange={(v) => setFilter({ ...filter, grayscale: v })} />
+              <Row label={t('Greyscale')} icon="palette">
+                <Toggle label={t('Greyscale')} checked={filter.grayscale} onChange={(v) => setFilter({ ...filter, grayscale: v })} />
               </Row>
-              <Row label="Effet papier" icon="book">
-                <Toggle label="Effet papier" checked={filter.book} onChange={(v) => setFilter({ ...filter, book: v })} />
+              <Row label={t('Paper effect')} icon="book">
+                <Toggle label={t('Paper effect')} checked={filter.book} onChange={(v) => setFilter({ ...filter, book: v })} />
               </Row>
             </div>
             <Button small variant="ghost" icon="undo" className="mt-2" onClick={() => setFilter(NO_FILTER)}>
-              Réinitialiser
+              {t('Reset')}
             </Button>
           </Group>
         </>
@@ -494,32 +500,32 @@ export function ReaderOptions(p: ReaderOptionsProps) {
 
       {tab === 'interface' && (
         <>
-          <Group title="Pendant la lecture">
-            <Row label="Titre toujours visible" icon="pin" hint="Sinon il revient quand on remonte">
-              <Toggle label="Titre toujours visible" checked={s.pinReaderBar} onChange={(v) => update({ pinReaderBar: v })} />
+          <Group title={t('While reading')}>
+            <Row label={t('Title always visible')} icon="pin" hint={t('Otherwise it comes back when you scroll up')}>
+              <Toggle label={t('Title always visible')} checked={s.pinReaderBar} onChange={(v) => update({ pinReaderBar: v })} />
             </Row>
-            <Row label="Numéros de page" icon="hash">
-              <Toggle label="Numéros de page" checked={s.pageNumbers} onChange={(v) => update({ pageNumbers: v })} />
+            <Row label={t('Page numbers')} icon="hash">
+              <Toggle label={t('Page numbers')} checked={s.pageNumbers} onChange={(v) => update({ pageNumbers: v })} />
             </Row>
-            <Row label="Barre d’information" icon="info" hint="Touche I">
-              <Toggle label="Barre d’information" checked={s.infoBar} onChange={(v) => update({ infoBar: v })} />
+            <Row label={t('Info bar')} icon="info" hint={t('I key')}>
+              <Toggle label={t('Info bar')} checked={s.infoBar} onChange={(v) => update({ infoBar: v })} />
             </Row>
-            <Row label="Annoncer le chapitre" icon="list">
-              <Toggle label="Annoncer le chapitre" checked={s.chapterToast} onChange={(v) => update({ chapterToast: v })} />
+            <Row label={t('Announce the chapter')} icon="list">
+              <Toggle label={t('Announce the chapter')} checked={s.chapterToast} onChange={(v) => update({ chapterToast: v })} />
             </Row>
-            <Row label="Boutons de zoom" icon="loupe">
-              <Toggle label="Boutons de zoom" checked={s.zoomButtons} onChange={(v) => update({ zoomButtons: v })} />
+            <Row label={t('Zoom buttons')} icon="loupe">
+              <Toggle label={t('Zoom buttons')} checked={s.zoomButtons} onChange={(v) => update({ zoomButtons: v })} />
             </Row>
           </Group>
-          <Group title="Écran">
-            <Row label="Ouvrir en plein écran" icon="expand">
-              <Toggle label="Ouvrir en plein écran" checked={s.fullscreen} onChange={(v) => update({ fullscreen: v })} />
+          <Group title={t('Screen')}>
+            <Row label={t('Open in full screen')} icon="expand">
+              <Toggle label={t('Open in full screen')} checked={s.fullscreen} onChange={(v) => update({ fullscreen: v })} />
             </Row>
-            <Row label="Empêcher la mise en veille" icon="sun">
-              <Toggle label="Empêcher la mise en veille" checked={s.keepScreenOn} onChange={(v) => update({ keepScreenOn: v })} />
+            <Row label={t('Prevent sleep')} icon="sun">
+              <Toggle label={t('Prevent sleep')} checked={s.keepScreenOn} onChange={(v) => update({ keepScreenOn: v })} />
             </Row>
-            <Row label="Flash pour encre électronique" icon="monitor">
-              <Toggle label="Flash pour encre électronique" checked={s.einkFlash} onChange={(v) => update({ einkFlash: v })} />
+            <Row label={t('E-ink flash')} icon="monitor">
+              <Toggle label={t('E-ink flash')} checked={s.einkFlash} onChange={(v) => update({ einkFlash: v })} />
             </Row>
           </Group>
         </>

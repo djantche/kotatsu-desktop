@@ -8,6 +8,7 @@ import { useAction } from '@/components/shell'
 import { Icon } from '@/components/icons'
 import { Button, Empty, ErrorView, IconButton, Page, Spinner } from '@/components/ui'
 import { call, useQuery } from '@/lib/api'
+import { t } from '../../../shared/i18n'
 
 export default function LocalPage() {
   const run = useAction()
@@ -30,19 +31,19 @@ export default function LocalPage() {
 
   return (
     <Page
-      title="Sur ce PC"
-      subtitle="Vos téléchargements, archives CBZ, CBR, ZIP et dossiers d’images."
+      title={t('On this PC')}
+      subtitle={t('Your downloads, CBZ, CBR and ZIP archives and image folders.')}
       actions={
         <>
           <Button variant="primary" icon="folder" onClick={importFolder} disabled={scanning}>
-            Importer un dossier
+            {t('Import a folder')}
           </Button>
           <Button icon="plus" onClick={importFiles}>
-            Importer des fichiers
+            {t('Import files')}
           </Button>
           <IconButton
             icon="refresh"
-            label="Vérifier les fichiers"
+            label={t('Check files')}
             className={checking ? 'animate-spin' : ''}
             disabled={checking}
             onClick={async () => {
@@ -59,17 +60,16 @@ export default function LocalPage() {
         </>
       }
     >
-      {scanning && <Spinner label="Recherche des mangas" />}
+      {scanning && <Spinner label={t('Looking for manga')} />}
       {missing.length > 0 && (
         <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl bg-amber-500/10 px-4 py-3 text-sm font-semibold text-amber-700 dark:text-amber-400">
           <Icon name="warning" />
           <span className="flex-1">
-            {missing.length === 1 ? `Les fichiers de « ${missing[0].title} » sont introuvables.` : `Les fichiers de ${missing.length} mangas sont introuvables.`} Ils ont
-            peut-être été déplacés ou renommés.
+            {missing.length === 1 ? t('The files of “{title}” cannot be found.', { title: missing[0].title }) : t('The files of {n} manga cannot be found.', { n: missing.length })}{' '}{t('They may have been moved or renamed.')}
           </span>
           {missing.length === 1 && (
             <Button small onClick={() => setRemoving(missing[0])}>
-              Retirer
+              {t('Remove')}
             </Button>
           )}
         </div>
@@ -79,14 +79,14 @@ export default function LocalPage() {
       ) : !query.data ? (
         <Spinner />
       ) : query.data.length === 0 ? (
-        <Empty icon="folder" title="Aucun manga sur ce PC">
-          <p>Choisissez le dossier où vous rangez vos mangas : les séries sont repérées toutes seules.</p>
+        <Empty icon="folder" title={t('No manga on this PC')}>
+          <p>{t('Choose the folder where you keep your manga: series are detected automatically.')}</p>
         </Empty>
       ) : (
         <MangaCollection
           items={query.data}
           showSource
-          menu={(manga) => [{ label: 'Retirer…', icon: 'trash', danger: true, onSelect: () => setRemoving(manga) }]}
+          menu={(manga) => [{ label: t('Remove…'), icon: 'trash', danger: true, onSelect: () => setRemoving(manga) }]}
         />
       )}
       {scan && <ImportDialog scan={scan} onClose={() => setScan(null)} onDone={query.reload} />}

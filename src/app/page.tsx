@@ -8,6 +8,7 @@ import { useAction, useReader } from '@/components/shell'
 import { Button, Empty, ErrorView, Input, Menu, Page, Spinner, useConfirm } from '@/components/ui'
 import { call, useQuery } from '@/lib/api'
 import { formatDate, mangaHref } from '@/lib/format'
+import { t } from '../../shared/i18n'
 
 function Resume({ item }: { item: HistoryItem }) {
   const { manga, history } = item
@@ -18,7 +19,7 @@ function Resume({ item }: { item: HistoryItem }) {
         <Cover manga={manga} className="shadow-float" />
       </Link>
       <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-bold tracking-widest text-accent uppercase">Continuer la lecture</p>
+        <p className="text-[11px] font-bold tracking-widest text-accent uppercase">{t('Continue reading')}</p>
         <h2 className="mt-1 truncate text-xl font-extrabold tracking-tight">{manga.title}</h2>
         <div className="mt-3 flex max-w-sm items-center gap-3">
           <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-softer">
@@ -27,7 +28,7 @@ function Resume({ item }: { item: HistoryItem }) {
           <span className="text-xs font-bold text-muted">{Math.round(Math.max(history.percent, 0) * 100)} %</span>
         </div>
         <Button variant="primary" icon="play" className="mt-4 !px-5" onClick={() => read({ manga: manga.id, chapter: history.chapterId, page: history.page })}>
-          Reprendre
+          {t('Resume')}
         </Button>
       </div>
     </section>
@@ -50,21 +51,21 @@ export default function HistoryPage() {
 
   return (
     <Page
-      title="Reprendre"
-      subtitle="Là où vous vous êtes arrêté."
+      title={t('Resume')}
+      subtitle={t('Where you left off.')}
       actions={
         items.length > 0 && (
           <>
-            <Input placeholder="Filtrer l’historique" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <Input placeholder={t('Filter history')} value={search} onChange={(e) => setSearch(e.target.value)} />
             <ViewSwitch />
             <Menu
               items={[
                 {
-                  label: 'Effacer tout l’historique',
+                  label: t('Clear all history'),
                   icon: 'trash',
                   danger: true,
                   onSelect: async () => {
-                    if (await confirm({ title: 'Effacer tout l’historique ?', message: 'La progression de chaque manga sera oubliée.', confirm: 'Effacer', danger: true }))
+                    if (await confirm({ title: t('Clear all history?'), message: t('The progress of every manga will be forgotten.'), confirm: t('Clear'), danger: true }))
                       run(() => call('data.clear', 'history'))
                   },
                 },
@@ -79,11 +80,11 @@ export default function HistoryPage() {
       ) : !query.data ? (
         <Spinner />
       ) : items.length === 0 ? (
-        <Empty icon="history" title="Rien à reprendre pour l’instant">
-          <p>Trouvez une lecture, ou importez la sauvegarde de votre téléphone.</p>
+        <Empty icon="history" title={t('Nothing to resume yet')}>
+          <p>{t('Find something to read, or import the backup from your phone.')}</p>
           <div className="flex gap-2">
             <Link href="/explore/" className="inline-flex h-10 items-center rounded-xl bg-accent px-4 font-semibold text-white">
-              Explorer
+              {t('Explore')}
             </Link>
             <Button
               onClick={() =>
@@ -93,7 +94,7 @@ export default function HistoryPage() {
                 })
               }
             >
-              Importer une sauvegarde
+              {t('Import a backup')}
             </Button>
           </div>
         </Empty>
@@ -108,7 +109,7 @@ export default function HistoryPage() {
                 showSource
                 menu={(manga) => [
                   {
-                    label: 'Retirer de l’historique',
+                    label: t('Remove from history'),
                     icon: 'trash',
                     danger: true,
                     onSelect: () => run(() => call('history.remove', [manga.id])),

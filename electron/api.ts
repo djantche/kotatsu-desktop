@@ -22,6 +22,7 @@ import { trashTargets } from './removal'
 import { reachable, signature, topEntries } from './sync'
 import type { Sources } from './sources'
 import type { Tracker } from './tracker'
+import { getLocale, t } from '../shared/i18n.ts'
 
 export interface Context {
   db: Database
@@ -248,7 +249,7 @@ export function createHandlers(ctx: Context): Handlers {
       db.run('DELETE FROM downloads WHERE path = ?', file)
       summary.removed++
     }
-    step({ title: 'Chapitres téléchargés', mangaId: null, status: summary.removed ? 'updated' : 'ok' })
+    step({ title: t('Downloaded chapters'), mangaId: null, status: summary.removed ? 'updated' : 'ok' })
 
     for (const id of db.value<string[]>('localManga', [])) {
       const manga = db.manga(id)
@@ -272,7 +273,7 @@ export function createHandlers(ctx: Context): Handlers {
 
   const requireWindow = () => {
     const window = ctx.window()
-    if (!window) throw new Error('Fenêtre indisponible')
+    if (!window) throw new Error(t('Window unavailable'))
     return window
   }
 
@@ -399,7 +400,7 @@ export function createHandlers(ctx: Context): Handlers {
     'reader.pages': async (mangaId, chapterId) => {
       const manga = db.requireManga(mangaId)
       const chapter = (await sources.chapters(mangaId)).find((c) => c.id === chapterId)
-      if (!chapter) throw new Error('Chapitre introuvable')
+      if (!chapter) throw new Error(t('Chapter not found'))
       return sources.pages(manga, chapter)
     },
     'reader.savePage': async (src, name) => {
@@ -436,7 +437,7 @@ export function createHandlers(ctx: Context): Handlers {
         // Sans attendre : le réseau ne doit pas retarder la lecture
         if (current) {
           const index = chapters.filter((c) => c.branch === current.branch).indexOf(current)
-          void accounts.finished(manga.id, current, index).catch((error) => console.error('Suivi :', error))
+          void accounts.finished(manga.id, current, index).catch((error) => console.error('Tracking:', error))
         }
       }
       // Ouvrir un nouveau chapitre le retire des nouveautés
@@ -480,13 +481,13 @@ export function createHandlers(ctx: Context): Handlers {
       const last = chapters.at(-1)
       if (!last) return
       db.saveHistory({ mangaId, chapterId: last.id, page: 0, scroll: 0, percent: 1, chapters: chapters.length })
-      void accounts.finished(mangaId, last, chapters.length - 1).catch((error) => console.error('Suivi :', error))
+      void accounts.finished(mangaId, last, chapters.length - 1).catch((error) => console.error('Tracking:', error))
       db.run("UPDATE tracks SET fresh = '[]' WHERE manga_id = ?", mangaId)
       changed()
     },
 
     'categories.list': () => db.categories(),
-    'categories.create': (title) => db.createCategory(title.trim() || 'Sans titre'),
+    'categories.create': (title) => db.createCategory(title.trim() || t('Untitled')),
     'categories.update': (id, patch) => {
       if (patch.title?.trim()) db.run('UPDATE categories SET title = ? WHERE id = ?', patch.title.trim(), id)
       if (patch.track !== undefined) db.run('UPDATE categories SET track = ? WHERE id = ?', +patch.track, id)
@@ -578,7 +579,7 @@ export function createHandlers(ctx: Context): Handlers {
     'local.import': async () => {
       const result = await dialog.showOpenDialog(requireWindow(), {
         properties: ['openFile', 'multiSelections'],
-        filters: [{ name: 'Bandes dessinées', extensions: ['cbz', 'cbr', 'zip'] }],
+        filters: [{ name: t('Comic books'), extensions: ['cbz', 'cbr', 'zip'] }],
       })
       if (result.canceled) return 0
       let count = 0
@@ -740,7 +741,7 @@ export function createHandlers(ctx: Context): Handlers {
       await mkdir(ctx.backupDir, { recursive: true })
       const result = await dialog.showSaveDialog(requireWindow(), {
         defaultPath: path.join(ctx.backupDir, backupFileName()),
-        filters: [{ name: 'Sauvegarde Kotatsu', extensions: ['zip'] }],
+        filters: [{ name: t('Kotatsu backup'), extensions: ['zip'] }],
       })
       if (result.canceled || !result.filePath) return null
       await exportBackup(db, result.filePath)
@@ -751,8 +752,8 @@ export function createHandlers(ctx: Context): Handlers {
         properties: ['openFile'],
         defaultPath: existsSync(ctx.backupDir) ? ctx.backupDir : undefined,
         filters: [
-          { name: 'Sauvegarde Kotatsu', extensions: ['zip', 'bk'] },
-          { name: 'Tous les fichiers', extensions: ['*'] },
+          { name: t('Kotatsu backup'), extensions: ['zip', 'bk'] },
+          { name: t('All files'), extensions: ['*'] },
         ],
       })
       if (result.canceled) return null
@@ -845,6 +846,7 @@ export function createHandlers(ctx: Context): Handlers {
       return ok
     },
     'app.locked': () => ctx.lock.locked,
+    'app.locale': () => getLocale(),
     'browser.resolve': async (error: AppError) => {
       if (!error.url) return false
       const userAgent = error.userAgent ?? ctx.userAgent

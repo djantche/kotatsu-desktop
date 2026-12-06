@@ -7,6 +7,7 @@ import { useAction } from '@/components/shell'
 import { Button, Empty, Page, Spinner, Tabs, useConfirm } from '@/components/ui'
 import { call, useQuery } from '@/lib/api'
 import { formatDuration, mangaHref } from '@/lib/format'
+import { getLocale, t, tn } from '../../../shared/i18n'
 
 export default function StatsPage() {
   const confirm = useConfirm()
@@ -17,17 +18,17 @@ export default function StatsPage() {
   const peak = Math.max(1, ...(data?.days.map((d) => d.ms) ?? []))
   return (
     <Page
-      title="Statistiques"
-      subtitle="Votre temps de lecture, gardé sur ce PC."
+      title={t('Statistics')}
+      subtitle={t('Your reading time, kept on this PC.')}
       actions={
         <Tabs
           value={days}
           onChange={setDays}
           options={[
-            { value: 7, label: '7 jours' },
-            { value: 30, label: '30 jours' },
-            { value: 365, label: '1 an' },
-            { value: 0, label: 'Tout' },
+            { value: 7, label: t('7 days') },
+            { value: 30, label: t('30 days') },
+            { value: 365, label: t('1 year') },
+            { value: 0, label: t('All') },
           ]}
         />
       }
@@ -35,14 +36,14 @@ export default function StatsPage() {
       {!data ? (
         <Spinner />
       ) : data.totalMs === 0 ? (
-        <Empty icon="chart" title="Pas encore de lecture sur cette période" />
+        <Empty icon="chart" title={t('No reading over this period yet')} />
       ) : (
         <>
           <div className="mb-8 grid grid-cols-3 gap-4">
             {[
-              ['Temps de lecture', formatDuration(data.totalMs)],
-              ['Pages lues', data.totalPages.toLocaleString('fr')],
-              ['Séries', String(data.manga.length)],
+              [t('Reading time'), formatDuration(data.totalMs)],
+              [t('Pages read'), data.totalPages.toLocaleString(getLocale())],
+              [t('Series|plural'), String(data.manga.length)],
             ].map(([name, value]) => (
               <div key={name} className="rounded-3xl bg-soft p-5">
                 <p className="text-xs font-bold text-muted">{name}</p>
@@ -50,7 +51,7 @@ export default function StatsPage() {
               </div>
             ))}
           </div>
-          <div className="mb-8 flex h-36 items-end gap-1 rounded-3xl border border-line p-5" aria-label="Temps de lecture par jour">
+          <div className="mb-8 flex h-36 items-end gap-1 rounded-3xl border border-line p-5" aria-label={t('Reading time per day')}>
             {data.days.map((d) => (
               <div
                 key={d.day}
@@ -66,8 +67,8 @@ export default function StatsPage() {
                 <Link href={mangaHref(manga.id)} className="flex items-center gap-4 rounded-2xl p-2.5 hover:bg-soft">
                   <Cover manga={manga} className="w-10 shrink-0 !rounded-lg" />
                   <span className="min-w-0 flex-1 truncate font-bold">{manga.title}</span>
-                  <span className="text-xs text-muted">{pages} page{pages > 1 ? 's' : ''}</span>
-                  <span className="w-24 text-right font-semibold">{formatDuration(ms)}</span>
+                  <span className="text-xs text-muted">{tn(pages, '{n} page', '{n} pages')}</span>
+                  <span className="w-36 shrink-0 text-right font-semibold whitespace-nowrap">{formatDuration(ms)}</span>
                 </Link>
               </li>
             ))}
@@ -76,14 +77,14 @@ export default function StatsPage() {
             variant="danger"
             className="mt-8"
             onClick={async () => {
-              if (await confirm({ title: 'Effacer les statistiques ?', confirm: 'Effacer', danger: true }))
+              if (await confirm({ title: t('Clear statistics?'), confirm: t('Clear'), danger: true }))
                 run(async () => {
                   await call('stats.clear')
                   query.reload()
                 })
             }}
           >
-            Effacer les statistiques
+            {t('Clear statistics')}
           </Button>
         </>
       )}

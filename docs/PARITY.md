@@ -33,7 +33,7 @@ State of the desktop version compared with the Android app.
 - Export of statistics and settings to Android; `scrobbling` and `saved_filters` sections of backups
 - RAR archives (also missing from the Android app)
 - Changelog and update check
-- Languages other than French
+- Interface languages other than English and French
 - Widgets (possible equivalent: system tray)
 
 ## Not applicable on a computer

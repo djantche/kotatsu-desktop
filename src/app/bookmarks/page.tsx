@@ -5,20 +5,21 @@ import { useAction, useReader } from '@/components/shell'
 import { Empty, ErrorView, IconButton, Page, Spinner } from '@/components/ui'
 import { call, useQuery } from '@/lib/api'
 import { mangaHref } from '@/lib/format'
+import { t } from '../../../shared/i18n'
 
 export default function BookmarksPage() {
   const run = useAction()
   const read = useReader()
   const query = useQuery(() => call('bookmarks.list'), [], ['library'])
   return (
-    <Page title="Signets" subtitle="Les pages que vous avez voulu garder.">
+    <Page title={t('Bookmarks')} subtitle={t('The pages you wanted to keep.')}>
       {query.error ? (
         <ErrorView error={query.error} onRetry={query.reload} />
       ) : !query.data ? (
         <Spinner />
       ) : query.data.length === 0 ? (
-        <Empty icon="bookmark" title="Aucun signet">
-          <p>Pendant la lecture, appuyez sur B pour marquer une page.</p>
+        <Empty icon="bookmark" title={t('No bookmarks')}>
+          <p>{t('While reading, press B to bookmark a page.')}</p>
         </Empty>
       ) : (
         query.data.map(({ manga, bookmarks }) => (
@@ -34,12 +35,12 @@ export default function BookmarksPage() {
                       <img src={b.src} alt="" loading="lazy" className="size-full object-cover transition group-hover:scale-105" />
                     </div>
                     <p className="mt-2 text-xs font-semibold text-muted">
-                      Page {b.page + 1} · {Math.round(b.percent * 100)} %
+                      {t('Page')} {b.page + 1} · {Math.round(b.percent * 100)} %
                     </p>
                   </button>
                   <IconButton
                     icon="trash"
-                    label="Supprimer le signet"
+                    label={t('Delete bookmark')}
                     className="absolute top-2 right-2 bg-raised opacity-0 shadow group-hover:opacity-100 focus-visible:opacity-100"
                     onClick={() =>
                       run(async () => {
