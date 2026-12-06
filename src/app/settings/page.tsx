@@ -1,8 +1,11 @@
 'use client'
 
+import { useSearchParams } from 'next/navigation'
 import { useState, type ReactNode } from 'react'
 import type { ClearTarget, Settings } from '../../../shared/types'
 import { MODES, SCALES, ShortcutsHelp, TapGrid } from '@/components/reader/panels'
+import { VIEWS } from '@/components/manga'
+import { AccountCard } from '@/components/tracking'
 import { useAction, useSettings, useToast } from '@/components/shell'
 import { Icon, type IconName } from '@/components/icons'
 import { Button, Input, Page, Select, Spinner, Toggle, useConfirm } from '@/components/ui'
@@ -125,7 +128,8 @@ function Appearance() {
         </Row>
       </Card>
       <Card title="Listes et fiches">
-        <Choice name="listMode" label="Présentation" options={[['grid', 'Grille'], ['detailed', 'Détaillée'], ['list', 'Liste']]} />
+        <Choice name="listMode" label="Présentation" options={VIEWS.map((v) => [v.value, v.label])} />
+        <Choice name="chapterView" label="Chapitres d’une fiche" options={[['list', 'Liste'], ['grid', 'Couvertures']]} />
         <Switch name="showProgress" label="Progression sur les couvertures" />
         <Switch name="showBadges" label="Badges (favoris, nouveautés)" />
         <Switch name="collapseDescription" label="Replier les longues descriptions" />
@@ -169,6 +173,7 @@ function ReaderSection() {
       <Card title="Écran">
         <Switch name="fullscreen" label="Lire en plein écran" />
         <Switch name="keepScreenOn" label="Empêcher la mise en veille" />
+        <Switch name="pinReaderBar" label="Titre toujours visible" hint="Sinon la barre du haut revient dès qu’on remonte." />
         <Switch name="infoBar" label="Barre d’information" />
         <Switch name="infoBarTransparent" label="Barre d’information translucide" />
         <Switch name="chapterToast" label="Annoncer le chapitre" />
@@ -418,9 +423,26 @@ function About() {
   )
 }
 
+function Tracking() {
+  const accounts = useQuery(() => call('tracking.accounts'), [])
+  if (!accounts.data) return <Spinner />
+  return (
+    <>
+      <p className="mb-5 px-1 text-muted">
+        Reliez vos mangas à AniList ou MyAnimeList : chaque chapitre terminé est reporté sur votre compte. Chaque service demande que vous créiez
+        gratuitement votre propre identifiant, une seule fois.
+      </p>
+      {accounts.data.map((account) => (
+        <AccountCard key={account.service} account={account} reload={accounts.reload} />
+      ))}
+    </>
+  )
+}
+
 const SECTIONS = {
   appearance: ['Apparence', 'palette', Appearance],
   reader: ['Lecteur', 'book', ReaderSection],
+  tracking: ['Suivi', 'sync', Tracking],
   sources: ['Sources', 'compass', SourcesSection],
   discovery: ['Nouveautés', 'bell', Discovery],
   downloads: ['Stockage', 'folder', Downloads],
@@ -433,7 +455,8 @@ const SECTIONS = {
 type SectionKey = keyof typeof SECTIONS
 
 export default function SettingsPage() {
-  const [section, setSection] = useState<SectionKey>('appearance')
+  const wanted = useSearchParams().get('section')
+  const [section, setSection] = useState<SectionKey>(wanted && wanted in SECTIONS ? (wanted as SectionKey) : 'appearance')
   const Section = SECTIONS[section][2]
   const keys = Object.keys(SECTIONS) as SectionKey[]
   return (

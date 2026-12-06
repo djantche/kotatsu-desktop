@@ -61,6 +61,10 @@ CREATE TABLE IF NOT EXISTS suggestions (
   manga_id TEXT PRIMARY KEY REFERENCES manga(id) ON DELETE CASCADE, rank INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS scrobbles (
+  manga_id TEXT NOT NULL REFERENCES manga(id) ON DELETE CASCADE,
+  service TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (manga_id, service)
+);
 `
 
 const MANGA_NULLS = { contentRating: null, coverUrl: null, largeCoverUrl: null, state: null, description: null }
@@ -91,6 +95,10 @@ export class Database {
     // Ajoutée après coup : le motif des archives Android à plusieurs chapitres
     if (!this.all('PRAGMA table_info(downloads)').some((c) => c.name === 'pattern')) {
       this.db.exec('ALTER TABLE downloads ADD COLUMN pattern TEXT')
+    }
+    // Le titre choisi par l'utilisateur, à part : une actualisation de la source ne l'efface pas
+    if (!this.all('PRAGMA table_info(manga)').some((c) => c.name === 'alias')) {
+      this.db.exec('ALTER TABLE manga ADD COLUMN alias TEXT')
     }
     this.restoreNulls()
   }
@@ -192,16 +200,32 @@ export class Database {
     return row?.chapters ? JSON.parse(row.chapters) : undefined
   }
 
+  /** La fiche telle qu'on la montre : avec le titre choisi par l'utilisateur. */
+  shown<T extends Manga>(manga: T): T & { originalTitle?: string } {
+    const alias = this.get<{ alias: string | null }>('SELECT alias FROM manga WHERE id = ?', manga.id)?.alias
+    return alias ? { ...manga, title: alias, originalTitle: manga.title } : manga
+  }
+
+  rename(id: string, title: string | null): void {
+    const clean = title?.trim()
+    const original = this.requireManga(id).title
+    this.run('UPDATE manga SET alias = ? WHERE id = ?', clean && clean !== original ? clean : null, id)
+  }
+
   item(manga: Manga): MangaItem {
-    const row = this.get<{ percent: number | null; fav: number; fresh: string | null }>(
+    const row = this.get<{ percent: number | null; fav: number; fresh: string | null; total: number | null; saved: number }>(
       `SELECT (SELECT percent FROM history WHERE manga_id = ?1) AS percent,
               EXISTS(SELECT 1 FROM favourites WHERE manga_id = ?1) AS fav,
-              (SELECT fresh FROM tracks WHERE manga_id = ?1) AS fresh`,
+              (SELECT fresh FROM tracks WHERE manga_id = ?1) AS fresh,
+              (SELECT json_array_length(chapters) FROM manga WHERE id = ?1) AS total,
+              (SELECT COUNT(*) FROM downloads WHERE manga_id = ?1) AS saved`,
       manga.id,
     )!
-    const { chapters: _, ...rest } = manga
+    const { chapters: _, ...rest } = this.shown(manga)
     return {
       ...rest,
+      chapterCount: row.total ?? 0,
+      downloadedCount: row.saved,
       percent: row.percent ?? -1,
       favourite: !!row.fav,
       newChapters: row.fresh ? JSON.parse(row.fresh).length : 0,

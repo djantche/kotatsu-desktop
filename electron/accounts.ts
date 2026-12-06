@@ -1,0 +1,152 @@
+// Comptes de suivi : connexion dans une fenêtre dédiée, jetons chiffrés par le système quand il le permet.
+import { BrowserWindow, net, safeStorage } from 'electron'
+import type { TrackerAccount, TrackerEntry, TrackerLink, TrackerResult, TrackerService } from '../shared/types'
+import type { Database } from './db'
+import { progressPatch, REDIRECT_URI, SERVICES, type Service, type Tokens } from './scrobble'
+
+const NAMES: TrackerService[] = ['anilist', 'mal']
+
+interface Stored {
+  clientId?: string
+  user?: TrackerAccount['user']
+  /** Jetons chiffrés (base64) ou, sans trousseau système, en clair */
+  tokens?: { sealed: boolean; value: string }
+}
+
+export class Accounts {
+  private readonly services: Record<TrackerService, Service>
+
+  constructor(
+    private readonly db: Database,
+    private readonly window: () => BrowserWindow | null,
+  ) {
+    const fetcher = (url: string, init?: RequestInit) => net.fetch(url, init)
+    this.services = { anilist: SERVICES.anilist(fetcher), mal: SERVICES.mal(fetcher) }
+  }
+
+  private stored(service: TrackerService): Stored {
+    return this.db.value<Stored>(`tracker:${service}`, {})
+  }
+
+  private save(service: TrackerService, patch: Stored): void {
+    this.db.setValue(`tracker:${service}`, { ...this.stored(service), ...patch })
+  }
+
+  private seal(tokens: Tokens): Stored['tokens'] {
+    const text = JSON.stringify(tokens)
+    return safeStorage.isEncryptionAvailable()
+      ? { sealed: true, value: safeStorage.encryptString(text).toString('base64') }
+      : { sealed: false, value: text }
+  }
+
+  private async token(service: TrackerService): Promise<string> {
+    const { tokens, clientId } = this.stored(service)
+    if (!tokens || !clientId) throw new Error('Compte non connecté (Réglages → Suivi).')
+    let open: Tokens = JSON.parse(tokens.sealed ? safeStorage.decryptString(Buffer.from(tokens.value, 'base64')) : tokens.value)
+    if (open.expiresAt < Date.now() + 60_000) {
+      open = await this.services[service].refresh(clientId, open)
+      this.save(service, { tokens: this.seal(open) })
+    }
+    return open.access
+  }
+
+  list(): TrackerAccount[] {
+    return NAMES.map((service) => {
+      const { clientId, user, tokens } = this.stored(service)
+      return { service, clientId: clientId ?? '', user: tokens ? (user ?? null) : null, redirectUri: REDIRECT_URI }
+    })
+  }
+
+  async login(service: TrackerService, clientId: string): Promise<TrackerAccount> {
+    const id = clientId.trim()
+    if (!id) throw new Error('Indiquez d’abord l’identifiant client.')
+    this.save(service, { clientId: id })
+    const authorization = this.services[service].authorize(id)
+    const redirected = await this.prompt(authorization.url)
+    const tokens = await authorization.finish(redirected)
+    const user = await this.services[service].user(tokens.access)
+    this.save(service, { tokens: this.seal(tokens), user })
+    return this.list().find((a) => a.service === service)!
+  }
+
+  /** Ouvre la page d'autorisation et attend le retour vers l'adresse convenue, sans la charger. */
+  private prompt(url: string): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const popup = new BrowserWindow({
+        width: 520,
+        height: 760,
+        parent: this.window() ?? undefined,
+        autoHideMenuBar: true,
+        title: 'Connexion',
+        webPreferences: { partition: 'persist:tracker', sandbox: true, contextIsolation: true, nodeIntegration: false },
+      })
+      let done = false
+      const watch = (event: { preventDefault: () => void } | null, target: string) => {
+        if (done || !target.startsWith(REDIRECT_URI)) return
+        done = true
+        event?.preventDefault()
+        resolve(target)
+        popup.destroy()
+      }
+      popup.webContents.on('will-redirect', (e, target) => watch(e, target))
+      popup.webContents.on('will-navigate', (e, target) => watch(e, target))
+      popup.webContents.on('did-navigate', (_e, target) => watch(null, target))
+      popup.webContents.on('did-fail-load', (_e, _code, _reason, target) => watch(null, target))
+      popup.on('closed', () => !done && reject(new Error('Connexion annulée.')))
+      void popup.loadURL(url).catch(() => {})
+    })
+  }
+
+  logout(service: TrackerService): void {
+    this.db.setValue(`tracker:${service}`, { clientId: this.stored(service).clientId })
+    this.db.run('DELETE FROM scrobbles WHERE service = ?', service)
+  }
+
+  async search(service: TrackerService, query: string): Promise<TrackerResult[]> {
+    return this.services[service].search(await this.token(service), query)
+  }
+
+  links(mangaId: string): TrackerLink[] {
+    return this.db
+      .all<{ data: string }>('SELECT data FROM scrobbles WHERE manga_id = ? ORDER BY service', mangaId)
+      .map((r) => JSON.parse(r.data))
+  }
+
+  private store(mangaId: string, link: TrackerLink): TrackerLink {
+    this.db.run(
+      'INSERT INTO scrobbles VALUES (?, ?, ?) ON CONFLICT(manga_id, service) DO UPDATE SET data = excluded.data',
+      mangaId,
+      link.service,
+      JSON.stringify(link),
+    )
+    return link
+  }
+
+  async link(mangaId: string, service: TrackerService, remoteId: string): Promise<TrackerLink> {
+    const { result, entry } = await this.services[service].entry(await this.token(service), remoteId)
+    const { volumes: totalVolumes, ...rest } = result
+    return this.store(mangaId, { service, ...rest, ...entry, totalVolumes, error: null })
+  }
+
+  async update(mangaId: string, service: TrackerService, patch: Partial<TrackerEntry>): Promise<TrackerLink> {
+    const current = this.links(mangaId).find((l) => l.service === service)
+    if (!current) throw new Error('Ce manga n’est pas suivi.')
+    // Un manga qu'on ajoute à sa liste a besoin d'un état
+    const complete = current.status === null && !patch.status ? { ...patch, status: 'reading' as const } : patch
+    const entry = await this.services[service].save(await this.token(service), current.id, complete)
+    return this.store(mangaId, { ...current, ...entry, error: null })
+  }
+
+  unlink(mangaId: string, service: TrackerService): void {
+    this.db.run('DELETE FROM scrobbles WHERE manga_id = ? AND service = ?', mangaId, service)
+  }
+
+  /** Fait avancer chaque suivi lié quand un chapitre est terminé. Un échec est noté sur le lien. */
+  async finished(mangaId: string, chapter: { title: string | null; number: number }, index: number): Promise<void> {
+    for (const link of this.links(mangaId)) {
+      const patch = progressPatch(chapter, index, link, { chapters: link.chapters, volumes: link.totalVolumes })
+      if (!patch) continue
+      await this.update(mangaId, link.service, patch).catch((error) => this.store(mangaId, { ...link, error: (error as Error).message }))
+    }
+  }
+}

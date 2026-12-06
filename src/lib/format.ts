@@ -14,12 +14,11 @@ export const thumbSrc = (src: string, cssWidth: number): string => {
   return `kimg://thumb/?w=${width}&u=${encodeURIComponent(src)}`
 }
 
+export const remoteSrc = (url: string) => `kimg://remote/?u=${encodeURIComponent(url)}`
+
 export const faviconSrc = (source: string) => `kimg://favicon/?s=${encodeURIComponent(source)}`
 
 export const mangaHref = (id: string) => `/manga/?id=${encodeURIComponent(id)}`
-
-export const readerHref = (mangaId: string, chapterId: string, page = 0, incognito = false) =>
-  `/reader/?manga=${encodeURIComponent(mangaId)}&chapter=${encodeURIComponent(chapterId)}&page=${page}${incognito ? '&incognito=1' : ''}`
 
 export const sourceHref = (name: string, extra = '') => `/source/?name=${encodeURIComponent(name)}${extra}`
 

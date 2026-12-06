@@ -28,7 +28,10 @@ Vous lisez déjà sur votre téléphone avec Kotatsu, Mihon ou Tachiyomi ? Kotat
 
 - **Lire des mangas en ligne** depuis plus de 900 sites, en français comme dans d'autres langues, avec recherche, genres et filtres.
 - **Lire vos fichiers** : CBZ, ZIP, CBR et dossiers d'images. Choisissez votre dossier de mangas, les séries sont repérées toutes seules.
-- **Lire hors ligne** : téléchargez des chapitres pour les lire sans connexion.
+- **Lire hors ligne** : choisissez les chapitres à télécharger, un par un ou par intervalle, puis lisez sans connexion.
+- **Afficher sa bibliothèque à sa façon** : grille, mur de couvertures, cartes détaillées (état, note, genres, résumé, avancement) ou liste ; les tomes d'une série peuvent aussi s'afficher avec leur couverture.
+- **Suivre ses lectures sur AniList et MyAnimeList** : reliez un manga à votre compte, les chapitres terminés y sont reportés.
+- **Renommer un manga** dans l'application, sans toucher à vos fichiers.
 - **Un vrai lecteur de bureau** : page simple ou double page, sens manga (de droite à gauche), défilement vertical ou webtoon, zoom, loupe, rotation, vignettes des pages, rognage des marges, réglage des couleurs, défilement automatique, plein écran.
 - **Des raccourcis clavier pour tout** : tourner les pages, changer de chapitre, de mode ou d'ajustement, aller à une page… La touche `?` les affiche.
 - **Retrouver vos lectures du téléphone** : la sauvegarde de Kotatsu sur Android s'importe telle quelle (historique, favoris, signets, sources, réglages, statistiques), et vos téléchargements Android se lisent directement.
@@ -43,6 +46,8 @@ Vous lisez déjà sur votre téléphone avec Kotatsu, Mihon ou Tachiyomi ? Kotat
 | *Les favoris, rangés par catégories* | *La fiche d'un manga, en thème sombre* |
 | ![Lecteur de mangas en double page avec ses réglages](docs/screenshots/lecteur.png) | ![Import de fichiers CBZ et CBR](docs/screenshots/import.png) |
 | *Le lecteur en double page et ses réglages* | *L'import des mangas déjà sur l'ordinateur* |
+| ![Bibliothèque en cartes détaillées](docs/screenshots/cartes.png) | |
+| *La vue en cartes détaillées* | |
 
 Les œuvres visibles sur ces captures ont été créées pour l'occasion.
 
@@ -53,6 +58,14 @@ Dans **Sur ce PC → Importer un dossier**, choisissez le dossier où vous range
 Au lancement, l'application vérifie en quelques instants ce qui a changé dans vos dossiers : seuls les mangas ajoutés ou modifiés sont relus.
 
 Pour retirer un manga, faites un clic droit sur sa couverture. Vous choisissez alors de garder ses fichiers ou de les envoyer à la corbeille.
+
+## Relier AniList ou MyAnimeList
+
+Dans **Réglages → Suivi**, chaque service vous demande de créer une seule fois un identifiant gratuit :
+
+1. Ouvrez la page de création depuis le bouton proposé, et collez-y l'adresse de retour affichée par l'application (sur MyAnimeList, choisissez le type « other »).
+2. Copiez l'identifiant client (« Client ID ») dans Kotatsu Desktop, puis connectez-vous.
+3. Sur la fiche d'un manga, ouvrez **Suivi** et choisissez l'œuvre correspondante.
 
 ## Reprendre ses données du téléphone
 
@@ -75,7 +88,7 @@ Les dossiers de sauvegarde et de téléchargement se changent dans les réglages
 
 ## In English
 
-**Kotatsu Desktop** is a free and open-source **manga reader for Windows and Linux**. It brings the features of the Android app [Kotatsu-Redo](https://github.com/Kotatsu-Redo/Kotatsu-Redo) to the desktop: read manga, manhwa, webtoons and comics online from 900+ sources or offline, open your own **CBZ, CBR and ZIP** files, import your Kotatsu backup from your phone, and enjoy a reader built for keyboard and mouse (double-page spreads, right-to-left manga mode, webtoon scrolling, zoom, magnifier, rotation, page thumbnails, keyboard shortcuts). The interface is currently in French.
+**Kotatsu Desktop** is a free and open-source **manga reader for Windows and Linux**. It brings the features of the Android app [Kotatsu-Redo](https://github.com/Kotatsu-Redo/Kotatsu-Redo) to the desktop: read manga, manhwa, webtoons and comics online from 900+ sources or offline, open your own **CBZ, CBR and ZIP** files, import your Kotatsu backup from your phone, and enjoy a reader built for keyboard and mouse (double-page spreads, right-to-left manga mode, webtoon scrolling, zoom, magnifier, rotation, page thumbnails, keyboard shortcuts), plus AniList and MyAnimeList tracking. The interface is currently in French.
 
 ## Avertissements
 

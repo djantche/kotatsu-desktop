@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { ApiMethod, ApiResponse, AppError, Settings } from '../shared/types'
+import { Accounts } from './accounts'
 import { createHandlers, type Context } from './api'
 import { periodicBackup } from './backup'
 import { evaluateJs, intercept, setupSourceSession, sourceSession } from './browser'
@@ -179,7 +180,7 @@ function main(): void {
       const hidden = manga.contentRating === 'ADULT' && s.incognitoNsfw
       if (s.trackerNotifications && !hidden && Notification.isSupported()) {
         const notification = new Notification({
-          title: manga.title,
+          title: db.shown(manga).title,
           body: count === 1 ? '1 nouveau chapitre' : `${count} nouveaux chapitres`,
         })
         notification.on('click', () => {
@@ -192,6 +193,7 @@ function main(): void {
   })
 
   const context: Context = {
+    accounts: new Accounts(db, () => window),
     db,
     engine: () => engine,
     sources,

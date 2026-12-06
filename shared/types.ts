@@ -42,6 +42,10 @@ export interface MangaItem extends Manga {
   percent: number
   favourite: boolean
   newChapters: number
+  chapterCount: number
+  downloadedCount: number
+  /** Titre d'origine, quand le manga a été renommé */
+  originalTitle?: string
   /** Manga local dont les fichiers ont disparu */
   missing?: boolean
 }
@@ -221,7 +225,7 @@ export interface Stats {
 export type ReaderMode = 'standard' | 'reversed' | 'vertical' | 'webtoon'
 export type ScaleMode = 'fit-center' | 'fit-width' | 'fit-height' | 'original'
 export type TapAction = 'prev' | 'next' | 'menu' | 'none'
-export type ListMode = 'grid' | 'list' | 'detailed'
+export type ListMode = 'grid' | 'covers' | 'detailed' | 'list'
 
 export interface ColorFilter {
   brightness: number
@@ -236,6 +240,10 @@ export interface Settings {
   amoled: boolean
   accent: string
   listMode: ListMode
+  /** Chapitres d'une fiche : en liste, ou en grille avec leur première page */
+  chapterView: 'list' | 'grid'
+  /** La barre du haut du lecteur ne se masque jamais */
+  pinReaderBar: boolean
   gridSize: number
   showProgress: boolean
   showBadges: boolean
@@ -252,6 +260,9 @@ export interface Settings {
   doublePage: boolean
   /** En double page, la première page reste seule (couverture) */
   singleCover: boolean
+  /** Diamètre de la loupe en pixels, et son grossissement */
+  loupeSize: number
+  loupeZoom: number
   autoDetectWebtoon: boolean
   scaleMode: ScaleMode
   pageAnimation: boolean
@@ -317,6 +328,8 @@ export const DEFAULT_SETTINGS: Settings = {
   amoled: false,
   accent: '#6d5cf0',
   listMode: 'grid',
+  chapterView: 'list',
+  pinReaderBar: false,
   gridSize: 160,
   showProgress: true,
   showBadges: true,
@@ -332,6 +345,8 @@ export const DEFAULT_SETTINGS: Settings = {
   readerMode: 'standard',
   doublePage: false,
   singleCover: true,
+  loupeSize: 480,
+  loupeZoom: 2.5,
   autoDetectWebtoon: true,
   scaleMode: 'fit-center',
   pageAnimation: true,
@@ -461,6 +476,49 @@ export interface SyncSummary {
   ms: number
 }
 
+export type TrackerService = 'anilist' | 'mal'
+export type TrackerStatus = 'reading' | 'planned' | 'completed' | 'paused' | 'dropped' | 'rereading'
+
+export interface TrackerUser {
+  name: string
+  avatar: string | null
+}
+
+export interface TrackerAccount {
+  service: TrackerService
+  clientId: string
+  /** null : non connecté */
+  user: TrackerUser | null
+  redirectUri: string
+}
+
+export interface TrackerResult {
+  id: string
+  title: string
+  cover: string | null
+  url: string
+  /** 0 si le total n'est pas connu */
+  chapters: number
+  volumes: number
+  year: number | null
+}
+
+export interface TrackerEntry {
+  status: TrackerStatus | null
+  /** 0 à 10, 0 = pas de note */
+  score: number
+  progress: number
+  volumes: number
+}
+
+/** Un manga de la bibliothèque relié à une fiche d'un service de suivi. */
+export interface TrackerLink extends Omit<TrackerResult, 'volumes'>, TrackerEntry {
+  service: TrackerService
+  /** Nombre de volumes de l'œuvre ; `volumes` est le nombre lu */
+  totalVolumes: number
+  error: string | null
+}
+
 export interface ImportSummary {
   history: number
   favourites: number
@@ -492,7 +550,7 @@ export interface Api {
 
   'reader.pages'(mangaId: string, chapterId: string): ReaderPage[]
   'reader.savePage'(src: string, name: string): string | null
-  'reader.progress'(progress: Omit<History, 'createdAt' | 'updatedAt'>, incognito: boolean): void
+  'reader.progress'(progress: Omit<History, 'createdAt' | 'updatedAt'>, incognito: boolean, finished?: boolean): void
   'reader.time'(mangaId: string, ms: number, pages: number): void
 
   'history.list'(): HistoryItem[]
@@ -524,7 +582,20 @@ export interface Api {
   'local.add'(choices: ImportChoice[], categoryId: number | null): number
 
   'library.files'(mangaId: string, chapterIds: string[] | null): { paths: string[]; bytes: number }
+  /** Titre montré dans l'application seulement ; null revient à l'original */
+  'library.rename'(mangaId: string, title: string | null): void
+  /** Première page de chaque chapitre présent sur le disque */
+  'library.chapterCovers'(mangaId: string): Record<string, string>
   'library.remove'(mangaId: string, chapterIds: string[] | null, deleteFiles: boolean): { failed: string[] }
+
+  'tracking.accounts'(): TrackerAccount[]
+  'tracking.login'(service: TrackerService, clientId: string): TrackerAccount
+  'tracking.logout'(service: TrackerService): void
+  'tracking.search'(service: TrackerService, query: string): TrackerResult[]
+  'tracking.links'(mangaId: string): TrackerLink[]
+  'tracking.link'(mangaId: string, service: TrackerService, remoteId: string): TrackerLink
+  'tracking.update'(mangaId: string, service: TrackerService, patch: Partial<TrackerEntry>): TrackerLink
+  'tracking.unlink'(mangaId: string, service: TrackerService): void
 
   'updates.list'(): UpdateItem[]
   'updates.check'(): number

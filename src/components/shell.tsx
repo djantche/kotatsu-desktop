@@ -4,10 +4,11 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { createContext, Suspense, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { DEFAULT_SETTINGS, type MangaItem, type Settings, type SyncStep, type SyncSummary } from '../../shared/types'
-import { call, toAppError, useEvent, useQuery } from '@/lib/api'
+import { call, refreshQueries, toAppError, useEvent, useQuery } from '@/lib/api'
 import { coverSrc, thumbSrc } from '@/lib/format'
 import { ConfirmProvider, TooltipLayer, useScrollbarActivity } from './controls'
 import { Icon, type IconName } from './icons'
+import { ReaderView, type ReaderTarget } from './reader/reader'
 import { Button, Input, Modal, Spinner } from './ui'
 
 interface SettingsValue {
@@ -18,6 +19,10 @@ interface SettingsValue {
 
 const SettingsContext = createContext<SettingsValue>({ settings: DEFAULT_SETTINGS, update: () => {}, reload: () => {} })
 export const useSettings = () => useContext(SettingsContext)
+
+/** Ouvre le lecteur par-dessus l'application, sans toucher à l'historique de navigation. */
+const ReaderContext = createContext<(target: ReaderTarget) => void>(() => {})
+export const useReader = () => useContext(ReaderContext)
 
 type Toast = (message: string) => void
 const ToastContext = createContext<Toast>(() => {})
@@ -290,8 +295,16 @@ export function Shell({ children }: { children: ReactNode }) {
   const [message, setMessage] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const scroller = useRef<HTMLElement>(null)
-  const immersive = pathname.startsWith('/reader')
+  const [reading, setReading] = useState<ReaderTarget | null>(null)
+  const readerOpen = useRef(false)
+  readerOpen.current = !!reading
   useScrollbarActivity()
+
+  const closeReader = useCallback(() => {
+    setReading(null)
+    // Les listes restées affichées derrière reprennent la progression, une fois la dernière enregistrée
+    setTimeout(refreshQueries, 50)
+  }, [])
 
   const reload = useCallback(() => {
     call('settings.get').then(setSettings, () => {})
@@ -324,7 +337,10 @@ export function Shell({ children }: { children: ReactNode }) {
     timer.current = setTimeout(() => setMessage(null), 4000)
   }, [])
 
-  useEvent('navigate', (href) => router.push(href))
+  useEvent('navigate', (href) => {
+    setReading(null)
+    router.push(href)
+  })
 
   useEffect(() => {
     scroller.current?.scrollTo(0, 0)
@@ -332,6 +348,11 @@ export function Shell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Dans le lecteur, « précédent » le ferme et rien d'autre ne bouge derrière
+      if (readerOpen.current) {
+        if (e.altKey && e.key === 'ArrowLeft') closeReader()
+        return
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         router.push('/search/')
@@ -341,16 +362,23 @@ export function Shell({ children }: { children: ReactNode }) {
       if (e.altKey && e.key === 'ArrowRight') router.forward()
     }
     const onMouse = (e: MouseEvent) => {
-      if (e.button === 3) router.back()
-      if (e.button === 4) router.forward()
+      if (e.button !== 3 && e.button !== 4) return
+      e.preventDefault()
+      if (e.type !== 'mouseup') return
+      if (readerOpen.current) {
+        if (e.button === 3) closeReader()
+      } else if (e.button === 3) router.back()
+      else router.forward()
     }
     window.addEventListener('keydown', onKey)
+    window.addEventListener('mousedown', onMouse)
     window.addEventListener('mouseup', onMouse)
     return () => {
       window.removeEventListener('keydown', onKey)
+      window.removeEventListener('mousedown', onMouse)
       window.removeEventListener('mouseup', onMouse)
     }
-  }, [router])
+  }, [router, closeReader])
 
   if (!ready) return <Spinner />
 
@@ -386,10 +414,10 @@ export function Shell({ children }: { children: ReactNode }) {
           />
         ) : !started ? (
           <Startup onDone={() => setStarted(true)} />
-        ) : immersive ? (
-          <Suspense fallback={<Spinner />}>{children}</Suspense>
         ) : (
-          <div className="flex h-full">
+          <ReaderContext.Provider value={setReading}>
+          {/* Inerte sous le lecteur : ni le clavier ni le focus ne peuvent l'atteindre */}
+          <div className="flex h-full" inert={!!reading}>
             <Sidebar />
             <main
               ref={scroller}
@@ -400,6 +428,12 @@ export function Shell({ children }: { children: ReactNode }) {
             </main>
             <Progress />
           </div>
+          {reading && (
+            <div className="animate-fade fixed inset-0 z-[45] bg-frame">
+              <ReaderView key={`${reading.manga}:${reading.chapter}:${reading.page}`} target={reading} onClose={closeReader} />
+            </div>
+          )}
+          </ReaderContext.Provider>
         )}
         </ConfirmProvider>
         <TooltipLayer />

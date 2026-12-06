@@ -44,6 +44,10 @@ export interface Query<T> {
   setData: (value: T) => void
 }
 
+const REFRESH = 'kotatsu:refresh'
+/** Recharge toutes les données affichées. */
+export const refreshQueries = () => window.dispatchEvent(new Event(REFRESH))
+
 /** Charge des données et recharge quand [deps] changent ou sur les évènements donnés. */
 export function useQuery<T>(load: () => Promise<T>, deps: unknown[], events: AppEvent[] = []): Query<T> {
   const [state, setState] = useState<{ data?: T; error: AppError | null; loading: boolean }>({
@@ -72,6 +76,10 @@ export function useQuery<T>(load: () => Promise<T>, deps: unknown[], events: App
   }, [key, version])
 
   const reload = useCallback(() => setVersion((v) => v + 1), [])
+  useEffect(() => {
+    window.addEventListener(REFRESH, reload)
+    return () => window.removeEventListener(REFRESH, reload)
+  }, [reload])
   const eventKey = events.join()
   useEffect(() => {
     if (!eventKey) return

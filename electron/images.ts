@@ -1,5 +1,5 @@
 // Protocole kimg:// : toutes les images de l'interface passent par ici.
-import { nativeImage, protocol } from 'electron'
+import { nativeImage, net, protocol } from 'electron'
 import { createHash } from 'node:crypto'
 import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -35,6 +35,15 @@ export async function loadImage(
   const url = new URL(src)
   const q = url.searchParams
   const kind = url.hostname
+  if (kind === 'remote') {
+    // Jaquettes des services de suivi : seuls leurs serveurs d'images sont joignables
+    const target = new URL(q.get('u') ?? '')
+    if (target.protocol !== 'https:' || !/(^|\.)(anilist\.co|myanimelist\.net)$/.test(target.hostname)) throw new Error('Adresse non autorisée')
+    const response = await net.fetch(target.href)
+    if (!response.ok) throw new Error(`Image : erreur ${response.status}`)
+    const data = Buffer.from(await response.arrayBuffer())
+    return { data, mime: mimeOf(data) }
+  }
   if (kind === 'zip' || kind === 'file') {
     const file = path.resolve(q.get('f') ?? '')
     if (!allowed(file)) throw new Error('Chemin non autorisé')

@@ -85,7 +85,8 @@ export const SHORTCUTS: { title: string; icon: IconName; keys: [string[], string
       [['R', 'Maj R'], 'Pivoter'],
       [['+', '−', '0'], 'Zoom, taille normale'],
       [['Ctrl molette'], 'Zoom'],
-      [['Z'], 'Loupe'],
+      [['L'], 'Loupe'],
+      [['Molette', 'Maj molette'], 'Loupe : grossissement, taille'],
       [['F', 'F11'], 'Plein écran'],
     ],
   },
@@ -215,6 +216,12 @@ export function ChapterList({ chapters, current, downloaded, readUntil, onSelect
 
 // ---- Vignettes et saut de page ----
 
+/** Miniature d'une page ; l'image d'origine prend le relais si la réduction échoue. */
+export function Thumb({ src, width, className }: { src: string; width: number; className?: string }) {
+  const [full, setFull] = useState(false)
+  return <img src={full ? src : thumbSrc(src, width)} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setFull(true)} className={className} />
+}
+
 export function Thumbnails({ pages, current, reversed, onSelect, onClose }: {
   pages: ReaderPage[]
   current: number
@@ -248,7 +255,7 @@ export function Thumbnails({ pages, current, reversed, onSelect, onClose }: {
                 }}
                 className={`group block w-full rounded-xl p-1 transition ${i === current ? 'bg-accent' : 'hover:bg-white/15'}`}
               >
-                <img src={thumbSrc(p.src, 130)} alt="" loading="lazy" draggable={false} className="aspect-[2/3] w-full rounded-lg bg-white/5 object-cover" />
+                <Thumb src={p.src} width={130} className="aspect-[2/3] w-full rounded-lg bg-white/5 object-cover" />
                 <span className={`mt-1 block text-center text-xs font-bold ${i === current ? 'text-white' : 'text-white/70'}`}>{i + 1}</span>
               </button>
             </li>
@@ -325,6 +332,8 @@ export interface ReaderOptionsProps {
   setSpeed: (value: number) => void
   rotation: number
   setRotation: (value: number) => void
+  loupe: boolean
+  setLoupe: (value: boolean) => void
 }
 
 type Tab = 'display' | 'navigation' | 'colors' | 'interface'
@@ -418,6 +427,15 @@ export function ReaderOptions(p: ReaderOptionsProps) {
               <Toggle label="Inverser les commandes" checked={s.invertControls} onChange={(v) => update({ invertControls: v })} />
             </Row>
           </Group>
+          <Group title="Loupe">
+            <Row label="Activer" icon="loupe" hint="Touche L">
+              <Toggle label="Loupe" checked={p.loupe} onChange={p.setLoupe} />
+            </Row>
+            <p className="mb-1 text-xs font-semibold text-muted">Taille</p>
+            <Slider label="Taille de la loupe" min={240} max={900} step={60} value={s.loupeSize} format={(v) => `${v} px`} onChange={(v) => update({ loupeSize: v })} />
+            <p className="mt-3 mb-1 text-xs font-semibold text-muted">Grossissement</p>
+            <Slider label="Grossissement" min={1.5} max={6} step={0.5} value={s.loupeZoom} format={(v) => `× ${v}`} onChange={(v) => update({ loupeZoom: v })} />
+          </Group>
           <Group title="Défilement automatique">
             <Row label="Activer" icon="play" hint="Touche S">
               <Toggle label="Défilement automatique" checked={p.autoScroll} onChange={p.setAutoScroll} />
@@ -477,6 +495,9 @@ export function ReaderOptions(p: ReaderOptionsProps) {
       {tab === 'interface' && (
         <>
           <Group title="Pendant la lecture">
+            <Row label="Titre toujours visible" icon="pin" hint="Sinon il revient quand on remonte">
+              <Toggle label="Titre toujours visible" checked={s.pinReaderBar} onChange={(v) => update({ pinReaderBar: v })} />
+            </Row>
             <Row label="Numéros de page" icon="hash">
               <Toggle label="Numéros de page" checked={s.pageNumbers} onChange={(v) => update({ pageNumbers: v })} />
             </Row>

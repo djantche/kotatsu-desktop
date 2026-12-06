@@ -43,7 +43,7 @@ export class Downloads {
       return {
         id: row.id,
         mangaId: manga.id,
-        title: manga.title,
+        title: db.shown(manga).title,
         cover: manga.coverUrl,
         source: manga.source,
         total: JSON.parse(row.chapters).length,

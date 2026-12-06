@@ -1,13 +1,14 @@
 'use client'
 
 import Link from 'next/link'
-import { useAction } from '@/components/shell'
+import { useAction, useReader } from '@/components/shell'
 import { Empty, ErrorView, IconButton, Page, Spinner } from '@/components/ui'
 import { call, useQuery } from '@/lib/api'
-import { mangaHref, readerHref } from '@/lib/format'
+import { mangaHref } from '@/lib/format'
 
 export default function BookmarksPage() {
   const run = useAction()
+  const read = useReader()
   const query = useQuery(() => call('bookmarks.list'), [], ['library'])
   return (
     <Page title="Signets" subtitle="Les pages que vous avez voulu garder.">
@@ -28,14 +29,14 @@ export default function BookmarksPage() {
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-4">
               {bookmarks.map((b) => (
                 <li key={`${b.chapterId}-${b.page}`} className="group relative">
-                  <Link href={readerHref(manga.id, b.chapterId, b.page)} className="block rounded-2xl">
+                  <button type="button" className="block w-full rounded-2xl text-left" onClick={() => read({ manga: manga.id, chapter: b.chapterId, page: b.page })}>
                     <div className="aspect-[2/3] overflow-hidden rounded-2xl bg-soft">
                       <img src={b.src} alt="" loading="lazy" className="size-full object-cover transition group-hover:scale-105" />
                     </div>
                     <p className="mt-2 text-xs font-semibold text-muted">
                       Page {b.page + 1} · {Math.round(b.percent * 100)} %
                     </p>
-                  </Link>
+                  </button>
                   <IconButton
                     icon="trash"
                     label="Supprimer le signet"

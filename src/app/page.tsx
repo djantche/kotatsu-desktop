@@ -4,13 +4,14 @@ import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import type { HistoryItem } from '../../shared/types'
 import { Cover, MangaCollection, ViewSwitch } from '@/components/manga'
-import { useAction } from '@/components/shell'
+import { useAction, useReader } from '@/components/shell'
 import { Button, Empty, ErrorView, Input, Menu, Page, Spinner, useConfirm } from '@/components/ui'
 import { call, useQuery } from '@/lib/api'
-import { formatDate, mangaHref, readerHref } from '@/lib/format'
+import { formatDate, mangaHref } from '@/lib/format'
 
 function Resume({ item }: { item: HistoryItem }) {
   const { manga, history } = item
+  const read = useReader()
   return (
     <section className="mb-10 flex items-center gap-6 rounded-3xl bg-soft p-5">
       <Link href={mangaHref(manga.id)} className="w-28 shrink-0 rounded-2xl">
@@ -25,12 +26,9 @@ function Resume({ item }: { item: HistoryItem }) {
           </div>
           <span className="text-xs font-bold text-muted">{Math.round(Math.max(history.percent, 0) * 100)} %</span>
         </div>
-        <Link
-          href={readerHref(manga.id, history.chapterId, history.page)}
-          className="mt-4 inline-flex h-10 items-center rounded-xl bg-accent px-5 font-semibold text-white transition hover:brightness-110"
-        >
+        <Button variant="primary" icon="play" className="mt-4 !px-5" onClick={() => read({ manga: manga.id, chapter: history.chapterId, page: history.page })}>
           Reprendre
-        </Link>
+        </Button>
       </div>
     </section>
   )

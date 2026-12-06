@@ -1,51 +1,50 @@
 'use client'
 
-import { useRouter, useSearchParams } from 'next/navigation'
+// Le lecteur est une vue posée par-dessus l'application, hors de l'historique : une fois fermé,
+// seul un nouveau « Lire » le rouvre.
 import { useEffect, useRef, useState } from 'react'
 import type { AppError, ColorFilter, Details, ReaderMode, ReaderPage, TapAction } from '../../../shared/types'
 import { Icon } from '@/components/icons'
+import { Loupe, type Lens } from '@/components/reader/loupe'
 import { PageImage, preload, releaseCropped } from '@/components/reader/page-image'
-import { ChapterList, Drawer, GoToPage, MODES, ReaderOptions, SCALES, ShortcutsHelp, Thumbnails } from '@/components/reader/panels'
+import { ChapterList, Drawer, GoToPage, MODES, ReaderOptions, SCALES, ShortcutsHelp, Thumb, Thumbnails } from '@/components/reader/panels'
 import { useAction, useSettings, useToast } from '@/components/shell'
 import { Button, ErrorView, IconButton, Select, Slider, Spinner } from '@/components/ui'
 import { call, toAppError, useEvent, useQuery } from '@/lib/api'
-import { chapterTitle, mangaHref, thumbSrc } from '@/lib/format'
+import { chapterTitle } from '@/lib/format'
 
-export default function Page() {
-  const params = useSearchParams()
-  const id = params.get('manga') ?? ''
-  return (
-    <ReaderLoader
-      key={id}
-      id={id}
-      chapter={params.get('chapter') ?? ''}
-      page={Number(params.get('page') ?? 0)}
-      incognito={params.get('incognito') === '1'}
-    />
-  )
+export interface ReaderTarget {
+  manga: string
+  chapter: string
+  page?: number
+  incognito?: boolean
 }
 
-interface Start {
-  id: string
-  chapter: string
-  page: number
-  incognito: boolean
+type Start = Required<ReaderTarget> & { onClose: () => void }
+
+export function ReaderView({ target, onClose }: { target: ReaderTarget; onClose: () => void }) {
+  return <ReaderLoader key={target.manga} page={0} incognito={false} {...target} onClose={onClose} />
 }
 
 function ReaderLoader(props: Start) {
-  const router = useRouter()
-  const details = useQuery(() => call('manga.details', props.id), [props.id])
+  const details = useQuery(() => call('manga.details', props.manga), [props.manga])
   if (details.error) {
     return (
-      <div className="h-full overflow-auto">
+      <div className="h-full overflow-auto bg-frame">
         <ErrorView error={details.error} onRetry={details.reload} />
-        <Button className="mx-auto flex" onClick={() => router.back()}>
-          Retour
+        <Button className="mx-auto flex" onClick={props.onClose}>
+          Fermer
         </Button>
       </div>
     )
   }
-  if (!details.data) return <Spinner />
+  if (!details.data) {
+    return (
+      <div className="flex h-full items-center justify-center bg-frame">
+        <Spinner />
+      </div>
+    )
+  }
   return <Reader {...props} details={details.data} />
 }
 
@@ -72,8 +71,7 @@ function spreadsOf(count: number, double: boolean, singleCover: boolean): number
 
 const cycle = <T,>(list: readonly T[], current: T, delta = 1) => list[(list.indexOf(current) + delta + list.length) % list.length]
 
-function Reader({ id, chapter: firstChapter, page: firstPage, incognito, details }: Start & { details: Details }) {
-  const router = useRouter()
+function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, onClose, details }: Start & { details: Details }) {
   const run = useAction()
   const toast = useToast()
   const { settings, update } = useSettings()
@@ -105,7 +103,7 @@ function Reader({ id, chapter: firstChapter, page: firstPage, incognito, details
   const [overlay, setOverlay] = useState<'thumbs' | 'goto' | 'help' | null>(null)
   const [rotation, setRotation] = useState(0)
   const [loupe, setLoupe] = useState(false)
-  const [lens, setLens] = useState<{ x: number; y: number; src: string; box: DOMRect } | null>(null)
+  const [lens, setLens] = useState<Lens | null>(null)
   const [frame, setFrame] = useState({ width: 0, height: 0 })
   const [zoom, setZoom] = useState(1)
   const [direction, setDirection] = useState(1)
@@ -134,6 +132,8 @@ function Reader({ id, chapter: firstChapter, page: firstPage, incognito, details
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
+
+  useEffect(() => setLens(null), [page, chapterId, rotation, zoom])
 
   // ---- Chargement du chapitre ----
 
@@ -200,7 +200,6 @@ function Reader({ id, chapter: firstChapter, page: firstPage, incognito, details
     setPage(0)
     setPanel(null)
     setOverlay(null)
-    window.history.replaceState(null, '', `/reader/?manga=${encodeURIComponent(id)}&chapter=${encodeURIComponent(next)}${incognito ? '&incognito=1' : ''}`)
   }
 
   const stepChapter = (delta: number, at = 0) => {
@@ -230,6 +229,8 @@ function Reader({ id, chapter: firstChapter, page: firstPage, incognito, details
     const next = spreads[spreadIndex + delta]
     if (!next) return stepChapter(delta, delta > 0 ? 0 : -1)
     setPage(next[0])
+    // Ce retour en haut n'est pas un geste du lecteur : la barre ne doit pas réapparaître
+    lastTop.current = 0
     viewport.current?.scrollTo(0, 0)
   }
 
@@ -304,6 +305,7 @@ function Reader({ id, chapter: firstChapter, page: firstPage, incognito, details
   // ---- Progression et temps de lecture ----
 
   const progress = useRef<Parameters<typeof call<'reader.progress'>>[1] | null>(null)
+  const done = useRef(false)
   useEffect(() => {
     if (!pages) return
     progress.current = {
@@ -314,8 +316,11 @@ function Reader({ id, chapter: firstChapter, page: firstPage, incognito, details
       percent: Math.min(percent(), 1),
       chapters: branch.length,
     }
+    // La dernière page atteinte termine le chapitre : les suivis en ligne avancent
+    const finished = lastVisible >= pages.length - 1
+    done.current = finished
     const timer = setTimeout(() => {
-      call('reader.progress', progress.current!, incognito).catch(() => {})
+      call('reader.progress', progress.current!, incognito, finished).catch(() => {})
     }, 500)
     return () => clearTimeout(timer)
   }, [pages, lastVisible])
@@ -343,7 +348,7 @@ function Reader({ id, chapter: firstChapter, page: firstPage, incognito, details
     return () => {
       clearInterval(timer)
       flush()
-      if (progress.current) call('reader.progress', progress.current, incognito).catch(() => {})
+      if (progress.current) call('reader.progress', progress.current, incognito, done.current).catch(() => {})
     }
   }, [])
 
@@ -400,9 +405,17 @@ function Reader({ id, chapter: firstChapter, page: firstPage, incognito, details
     requestAnimationFrame(() => images.current[page]?.scrollIntoView())
   }, [webtoon, pages])
 
+  const lastTop = useRef(0)
   const onScroll = () => {
     activity.current.last = Date.now()
     const el = viewport.current
+    // La barre du haut disparaît quand on descend et revient dès qu'on remonte
+    if (el && !restoring.current) {
+      const delta = el.scrollTop - lastTop.current
+      if (delta < -4) setControls(true)
+      else if (delta > 12 && !panel) setControls(false)
+    }
+    lastTop.current = el?.scrollTop ?? 0
     if (!webtoon || !el || !pages || restoring.current) return
     const middle = el.scrollTop + el.clientHeight / 2
     let current = 0
@@ -421,6 +434,14 @@ function Reader({ id, chapter: firstChapter, page: firstPage, incognito, details
     activity.current.last = Date.now()
     restoring.current = false
     if (e.ctrlKey) return setZoom((z) => Math.min(4, Math.max(0.5, z * (e.deltaY < 0 ? 1.1 : 1 / 1.1))))
+    if (loupe && lens) {
+      // La molette règle la loupe : son grossissement, ou sa taille avec Maj
+      const delta = e.deltaY || e.deltaX
+      if (e.shiftKey) update({ loupeSize: Math.min(900, Math.max(240, settings.loupeSize - Math.sign(delta) * 60)) })
+      else update({ loupeZoom: Math.min(6, Math.max(1.5, settings.loupeZoom - Math.sign(delta) * 0.5)) })
+      return
+    }
+    if (e.deltaY < 0) setControls(true)
     const el = viewport.current
     if (!el || !pages) return
     const down = e.deltaY > 0
@@ -455,10 +476,7 @@ function Reader({ id, chapter: firstChapter, page: firstPage, incognito, details
   }
   const onPointerMove = (e: React.PointerEvent) => {
     if (e.clientY < 56) setControls(true)
-    if (loupe) {
-      const target = e.target as HTMLElement
-      setLens(target instanceof HTMLImageElement ? { x: e.clientX, y: e.clientY, src: target.currentSrc || target.src, box: target.getBoundingClientRect() } : null)
-    }
+    if (loupe) setLens(e.target instanceof HTMLImageElement ? { x: e.clientX, y: e.clientY, image: e.target } : null)
     const d = drag.current
     if (!d || !(e.buttons & 1)) return
     const dx = e.clientX - d.x
@@ -539,7 +557,7 @@ function Reader({ id, chapter: firstChapter, page: firstPage, incognito, details
         toast(`Ajustement : ${SCALES.find((s) => s.value === next)!.label}`)
       },
       r: () => rotate(e.shiftKey ? -90 : 90),
-      z: toggleLoupe,
+      l: toggleLoupe,
       f: toggleFullscreen,
       F11: toggleFullscreen,
       c: () => togglePanel('chapters'),
@@ -559,7 +577,7 @@ function Reader({ id, chapter: firstChapter, page: firstPage, incognito, details
         if (loupe) toggleLoupe()
         else if (panel) setPanel(null)
         else if (fullscreen) toggleFullscreen()
-        else router.back()
+        else onClose()
       },
     }
     const handler = handlers[e.key.length === 1 ? e.key.toLowerCase() : e.key]
@@ -611,7 +629,7 @@ function Reader({ id, chapter: firstChapter, page: firstPage, incognito, details
         onPointerMove={onPointerMove}
         onPointerLeave={() => setLens(null)}
         onClick={onClick}
-        className={`relative size-full overflow-auto ${loupe ? 'cursor-none' : ''}`}
+        className={`relative w-full overflow-auto ${settings.pinReaderBar ? 'mt-[74px] h-[calc(100%-74px)]' : 'h-full'} ${loupe ? 'cursor-none' : ''}`}
         style={{ filter: cssFilter(filter) }}
       >
         {error ? (
@@ -683,19 +701,7 @@ function Reader({ id, chapter: firstChapter, page: firstPage, incognito, details
       </div>
 
       {loupe && lens && (
-        <div
-          className="pointer-events-none fixed z-30 size-64 rounded-full border-4 border-white/90 shadow-float"
-          style={{
-            left: lens.x - 128,
-            top: lens.y - 128,
-            filter: cssFilter(filter),
-            backgroundImage: `url("${lens.src}")`,
-            backgroundRepeat: 'no-repeat',
-            backgroundColor: 'black',
-            backgroundSize: `${lens.box.width * 2.5}px ${lens.box.height * 2.5}px`,
-            backgroundPosition: `${128 - (lens.x - lens.box.left) * 2.5}px ${128 - (lens.y - lens.box.top) * 2.5}px`,
-          }}
-        />
+        <Loupe lens={lens} size={settings.loupeSize} zoom={settings.loupeZoom} rotation={webtoon ? 0 : rotation} filter={cssFilter(filter)} />
       )}
 
       {flash && <div className="pointer-events-none absolute inset-0 z-20" style={{ background: settings.einkFlashColor }} />}
@@ -706,19 +712,19 @@ function Reader({ id, chapter: firstChapter, page: firstPage, incognito, details
         </div>
       )}
 
-      {controls && (
+      {(controls || settings.pinReaderBar) && (
         <>
           <header className="animate-fade pointer-events-none absolute inset-x-3 top-3 z-20 flex">
             <div className={`${glass} flex w-full items-center gap-0.5 p-1.5`}>
-              <IconButton icon="back" label="Retour (Échap)" className={bar} onClick={() => router.back()} />
-              <button type="button" className="min-w-0 flex-1 rounded-xl px-2 py-0.5 text-left hover:bg-white/10" onClick={() => router.push(mangaHref(id))}>
+              <IconButton icon="close" label="Fermer le lecteur (Échap)" className={bar} onClick={onClose} />
+              <div className="min-w-0 flex-1 px-2 py-0.5">
                 <p className="truncate text-sm font-bold">{manga.title}</p>
                 <p className="truncate text-xs text-white/60">
                   {chapter && chapterTitle(chapter)}
                   {branch.length > 1 && ` · ${chapterIndex + 1}/${branch.length}`}
                   {incognito && ' · navigation privée'}
                 </p>
-              </button>
+              </div>
               <div className="hidden items-center gap-1 pr-1 md:flex">
                 <Select
                   small
@@ -748,7 +754,7 @@ function Reader({ id, chapter: firstChapter, page: firstPage, incognito, details
               <IconButton icon="list" label="Chapitres (C)" className={`${bar} ${panel === 'chapters' ? barActive : ''}`} onClick={() => togglePanel('chapters')} />
               <IconButton icon="grid" label="Vignettes (T)" className={`${bar} hidden sm:inline-flex`} onClick={() => toggleOverlay('thumbs')} />
               <IconButton icon="bookmark" label="Signet (B)" filled={bookmarked} className={`${bar} ${bookmarked ? barActive : ''}`} onClick={toggleBookmark} />
-              <IconButton icon="loupe" label="Loupe (Z)" className={`${bar} hidden sm:inline-flex ${loupe ? barActive : ''}`} onClick={toggleLoupe} />
+              <IconButton icon="loupe" label="Loupe (L)" className={`${bar} hidden sm:inline-flex ${loupe ? barActive : ''}`} onClick={toggleLoupe} />
               <IconButton icon={autoScroll ? 'pause' : 'play'} label="Défilement automatique (S)" className={`${bar} hidden sm:inline-flex ${autoScroll ? barActive : ''}`} onClick={() => setAutoScroll(!autoScroll)} />
               <IconButton icon="image" label="Enregistrer la page (Ctrl+S)" className={`${bar} hidden lg:inline-flex`} onClick={savePage} />
               <IconButton icon={fullscreen ? 'shrink' : 'expand'} label="Plein écran (F)" className={bar} onClick={toggleFullscreen} />
@@ -784,7 +790,7 @@ function Reader({ id, chapter: firstChapter, page: firstPage, incognito, details
                   value={page}
                   format={(v) => `Page ${v + 1}`}
                   preview={(v) => (
-                    <img src={thumbSrc(pages[v].src, 90)} alt="" className="mb-1 h-32 w-[90px] rounded-md bg-black/30 object-cover" draggable={false} />
+                    <Thumb key={v} src={pages[v].src} width={90} className="mb-1 h-32 w-[90px] rounded-md bg-black/30 object-cover" />
                   )}
                   onChange={(v) => {
                     restoring.current = false
@@ -850,6 +856,11 @@ function Reader({ id, chapter: firstChapter, page: firstPage, incognito, details
               setSpeed={setSpeed}
               rotation={rotation}
               setRotation={setRotation}
+              loupe={loupe}
+              setLoupe={(value) => {
+                setLoupe(value)
+                setLens(null)
+              }}
             />
           </Drawer>
         </div>
@@ -869,7 +880,7 @@ function Reader({ id, chapter: firstChapter, page: firstPage, incognito, details
       {overlay === 'help' && <ShortcutsHelp onClose={() => setOverlay(null)} />}
       {loupe && !lens && controls && (
         <p className="pointer-events-none absolute top-20 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/70 px-4 py-2 text-xs font-bold text-white">
-          <Icon name="loupe" size={14} /> Loupe active · Z pour la fermer
+          <Icon name="loupe" size={14} /> Survolez la page · molette : grossissement · Maj + molette : taille · L pour fermer
         </p>
       )}
     </div>

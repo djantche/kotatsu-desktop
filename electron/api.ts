@@ -5,9 +5,11 @@ import { existsSync, readdirSync, statSync } from 'node:fs'
 import { mkdir, rm, writeFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import type { Api, ApiMethod, AppError, AuthState, ImportCandidate, Manga, Settings, SyncStep, SyncSummary } from '../shared/types'
+import type { Accounts } from './accounts'
 import { backupFileName, exportBackup, importBackup } from './backup'
 import { browse, solveChallenge, sourceSession } from './browser'
 import type { Database } from './db'
+import { mergeDuplicates, tidyLocalTitles } from './duplicates'
 import type { Downloads } from './downloads'
 import type { Engine } from './engine'
 import { cacheSize, loadImage } from './images'
@@ -27,6 +29,7 @@ export interface Context {
   sources: Sources
   downloads: Downloads
   tracker: Tracker
+  accounts: Accounts
   window: () => BrowserWindow | null
   settings: () => Settings
   applySettings: (patch: Partial<Settings>) => Promise<Settings>
@@ -52,7 +55,7 @@ function checkPassword(password: string, stored: string): boolean {
 }
 
 export function createHandlers(ctx: Context): Handlers {
-  const { db, sources, downloads, tracker } = ctx
+  const { db, sources, downloads, tracker, accounts } = ctx
   const engine = () => ctx.engine()
   let blocker: number | null = null
 
@@ -205,8 +208,7 @@ export function createHandlers(ctx: Context): Handlers {
       else entries.push(...(await topEntries(dir)))
     }
     const files = db.all<{ path: string }>('SELECT DISTINCT path FROM downloads').map((r) => r.path)
-    const localIds = db.value<string[]>('localManga', [])
-    const total = entries.length + localIds.length + 1
+    const total = entries.length + db.value<string[]>('localManga', []).length + 1
     let done = 0
     const step = (s: Omit<SyncStep, 'done' | 'total'>) => ctx.emit('sync', { ...s, done: ++done, total } satisfies SyncStep)
 
@@ -218,7 +220,7 @@ export function createHandlers(ctx: Context): Handlers {
       if (before?.print === print) {
         next[entry] = before
         const known = before.id ? db.manga(before.id) : undefined
-        step({ title: known?.title ?? cleanTitle(path.basename(entry).replace(ARCHIVE, '')), mangaId: known?.id ?? null, status: 'ok' })
+        step({ title: known ? db.shown(known).title : cleanTitle(path.basename(entry).replace(ARCHIVE, '')), mangaId: known?.id ?? null, status: 'ok' })
         continue
       }
       summary.changed++
@@ -233,9 +235,13 @@ export function createHandlers(ctx: Context): Handlers {
       const manga = await scanLocal(entry).catch(() => null)
       const kept = manga ? addLocal([{ ...manga, title: cleanTitle(manga.title) }]) : []
       next[entry] = { print, id: kept[0]?.id ?? null }
-      step({ title: kept[0] ? db.manga(kept[0].id)!.title : path.basename(entry), mangaId: kept[0]?.id ?? null, status: kept.length ? status : 'ok' })
+      step({ title: kept[0] ? db.shown(db.manga(kept[0].id)!).title : path.basename(entry), mangaId: kept[0]?.id ?? null, status: kept.length ? status : 'ok' })
     }
     db.setValue('localIndex', next)
+
+    const merged = mergeDuplicates(db)
+    tidyLocalTitles(db)
+    summary.changed += merged
 
     for (const file of files) {
       if (existsSync(file) || !reachable(file)) continue
@@ -244,13 +250,14 @@ export function createHandlers(ctx: Context): Handlers {
     }
     step({ title: 'Chapitres téléchargés', mangaId: null, status: summary.removed ? 'updated' : 'ok' })
 
-    for (const id of localIds) {
+    for (const id of db.value<string[]>('localManga', [])) {
       const manga = db.manga(id)
       if (!manga) continue
       const target = manga.url.split('\u0000')[0]
       const gone = !existsSync(target) && reachable(target)
-      if (gone) summary.missing.push({ id, title: manga.title, path: target })
-      step({ title: manga.title, mangaId: id, status: gone ? 'missing' : 'ok' })
+      const { title } = db.shown(manga)
+      if (gone) summary.missing.push({ id, title, path: target })
+      step({ title, mangaId: id, status: gone ? 'missing' : 'ok' })
     }
     db.setValue('missingLocal', summary.missing.map((m) => m.id))
 
@@ -326,7 +333,7 @@ export function createHandlers(ctx: Context): Handlers {
       }
       const readingMs = db.get<{ ms: number }>('SELECT COALESCE(SUM(ms), 0) AS ms FROM stats WHERE manga_id = ?', id)!.ms
       return {
-        manga: { ...db.requireManga(id), chapters },
+        manga: { ...db.shown(db.requireManga(id)), chapters },
         history: db.history(id),
         categories: db.mangaCategories(id),
         bookmarks: db.bookmarks(id).map((b) => withSrc(b, manga)),
@@ -376,6 +383,7 @@ export function createHandlers(ctx: Context): Handlers {
           db.run('DELETE FROM history WHERE manga_id = ?', fromId)
         }
         db.setPrefs(toId, db.prefs(fromId))
+        db.run('UPDATE OR IGNORE scrobbles SET manga_id = ? WHERE manga_id = ?', toId, fromId)
         db.run('DELETE FROM tracks WHERE manga_id = ?', fromId)
       })
       changed()
@@ -407,12 +415,30 @@ export function createHandlers(ctx: Context): Handlers {
       await writeFile(target, data)
       return target
     },
-    'reader.progress': async (progress, incognito) => {
+    'tracking.accounts': () => accounts.list(),
+    'tracking.login': (service, clientId) => accounts.login(service, clientId),
+    'tracking.logout': (service) => accounts.logout(service),
+    'tracking.search': (service, query) => accounts.search(service, query),
+    'tracking.links': (mangaId) => accounts.links(mangaId),
+    'tracking.link': (mangaId, service, remoteId) => accounts.link(mangaId, service, remoteId),
+    'tracking.update': (mangaId, service, patch) => accounts.update(mangaId, service, patch),
+    'tracking.unlink': (mangaId, service) => accounts.unlink(mangaId, service),
+
+    'reader.progress': async (progress, incognito, finished) => {
       if (incognito) return
       const manga = db.requireManga(progress.mangaId)
       if (ctx.settings().incognitoNsfw && manga.contentRating === 'ADULT') return
       const previous = db.history(progress.mangaId)
       db.saveHistory(progress)
+      if (finished) {
+        const chapters = db.chapters(manga.id) ?? []
+        const current = chapters.find((c) => c.id === progress.chapterId)
+        // Sans attendre : le réseau ne doit pas retarder la lecture
+        if (current) {
+          const index = chapters.filter((c) => c.branch === current.branch).indexOf(current)
+          void accounts.finished(manga.id, current, index).catch((error) => console.error('Suivi :', error))
+        }
+      }
       // Ouvrir un nouveau chapitre le retire des nouveautés
       const track = db.get('SELECT fresh FROM tracks WHERE manga_id = ?', manga.id)
       if (track) {
@@ -454,6 +480,7 @@ export function createHandlers(ctx: Context): Handlers {
       const last = chapters.at(-1)
       if (!last) return
       db.saveHistory({ mangaId, chapterId: last.id, page: 0, scroll: 0, percent: 1, chapters: chapters.length })
+      void accounts.finished(mangaId, last, chapters.length - 1).catch((error) => console.error('Suivi :', error))
       db.run("UPDATE tracks SET fresh = '[]' WHERE manga_id = ?", mangaId)
       changed()
     },
@@ -616,6 +643,28 @@ export function createHandlers(ctx: Context): Handlers {
       return added.length
     },
 
+    'library.rename': (mangaId, title) => {
+      db.rename(mangaId, title)
+      changed()
+      ctx.emit('downloads')
+    },
+    'library.chapterCovers': async (mangaId) => {
+      const manga = db.requireManga(mangaId)
+      const saved = db.all<{ chapter_id: string; path: string; pattern: string | null }>(
+        'SELECT chapter_id, path, pattern FROM downloads WHERE manga_id = ?',
+        mangaId,
+      )
+      const files = new Map(saved.map((r) => [r.chapter_id, { target: r.path, pattern: r.pattern }]))
+      if (manga.source === 'LOCAL') {
+        for (const c of db.chapters(mangaId) ?? []) files.set(c.id, { target: c.url, pattern: null })
+      }
+      const covers: Record<string, string> = {}
+      for (const [id, file] of files) {
+        const first = await localPages(file.target, file.pattern).then((pages) => pages[0], () => undefined)
+        if (first) covers[id] = first.src
+      }
+      return covers
+    },
     'library.files': async (mangaId, chapterIds) => {
       const { files, bytes } = await filesOf(mangaId, chapterIds)
       return { paths: files, bytes }
@@ -736,6 +785,7 @@ export function createHandlers(ctx: Context): Handlers {
         db.run(
           `DELETE FROM manga WHERE id NOT IN (
              SELECT manga_id FROM history UNION SELECT manga_id FROM favourites UNION SELECT manga_id FROM bookmarks
+             UNION SELECT manga_id FROM scrobbles
              UNION SELECT manga_id FROM downloads UNION SELECT manga_id FROM jobs UNION SELECT manga_id FROM stats
              UNION SELECT value FROM json_each(?))`,
           local,
