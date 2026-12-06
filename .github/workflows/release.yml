@@ -1,0 +1,56 @@
+# Builds the Linux AppImage and the Windows installer. A "v*" tag also creates a draft release with both files.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist -- --publish never
+        env:
+          ANILIST_CLIENT_ID: ${{ vars.ANILIST_CLIENT_ID }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kotatsu-${{ runner.os }}
+          path: |
+            release/*.AppImage
+            release/*.exe
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: release
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --title "Kotatsu Desktop ${GITHUB_REF_NAME#v}" --generate-notes --draft
+        env:
+          GH_TOKEN: ${{ github.token }}

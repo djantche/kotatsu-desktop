@@ -1,5 +1,7 @@
 appId: org.kotatsu.desktop
 productName: Kotatsu Desktop
+# No spaces: GitHub renames release files that have some
+artifactName: Kotatsu-Desktop-${version}-${arch}.${ext}
 directories:
   output: release
 files:

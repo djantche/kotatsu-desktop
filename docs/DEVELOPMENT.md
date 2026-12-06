@@ -19,6 +19,10 @@
 
 Each package is built on the system it targets. `KOTATSU_DATA_DIR=<folder>` runs the app on a test profile.
 
+## Releases
+
+Set `version` in `package.json`, then push the matching `v*` tag. GitHub Actions builds the AppImage and the Windows installer and creates a draft release with both files, to publish from the Releases page. Running the “Release” workflow by hand from the Actions tab only keeps the files as artifacts. The AniList client ID comes from the `ANILIST_CLIENT_ID` repository variable.
+
 ## Layout
 
 | Folder | Content |
@@ -26,8 +30,16 @@ Each package is built on the system it targets. `KOTATSU_DATA_DIR=<folder>` runs
 | `engine/` | Source engine: the `kotatsu-parsers-redo` Kotlin library in a Java process |
 | `electron/` | Main process: SQLite database, downloads, backups, local library, tracking, built-in browser |
 | `src/` | Next.js interface (static export) and Tailwind CSS |
-| `shared/` | Shared types |
+| `shared/` | Shared types and translations |
 | `tests/` | Unit tests |
+
+## AniList client ID
+
+Put `ANILIST_CLIENT_ID=…` in a `.env` file at the root before building: it is embedded in the app, so users only have to sign in. The redirect URL of that AniList client must be `http://localhost/kotatsu-desktop`. Without it, the app asks each user for their own client ID. The client secret is never needed.
+
+## Translations
+
+The English sentence is the key: write `t('Delete')` in the code and add `'Delete': 'Supprimer'` to `shared/fr.ts`. The type check refuses a key that is missing from that file. Use `tn()` for plurals, `{name}` for parameters, and a `|context` suffix when one English word needs two translations.
 
 ## Updating the sources
 
