@@ -16,6 +16,12 @@
 
 Kotatsu Desktop is the desktop version of **[Kotatsu-Redo](https://github.com/Kotatsu-Redo/Kotatsu-Redo)**, the Android app by [@Kotatsu-Redo](https://github.com/Kotatsu-Redo). Many thanks to the whole team.
 
+![The library of manga stored on the computer](docs/screenshots/library.webp)
+
+| ![A manga page in the dark theme](docs/screenshots/manga.webp) | ![The reader in double page](docs/screenshots/reader.webp) |
+| --- | --- |
+| *A manga page, in the dark theme* | *The reader in double page* |
+
 ## Features
 
 - Read manga, manhwa and webtoons online from 900+ sources
@@ -51,6 +57,7 @@ Create a backup in Kotatsu on Android, copy the `.bk.zip` file to your computer 
 - Respect copyright and the laws of your country, and support authors and publishers by buying their work.
 - This project is independent: it is not affiliated with or endorsed by the Kotatsu-Redo team or any of the sites reachable from the app.
 - The app is provided without any warranty.
+- The covers and pages in the screenshots belong to their authors and publishers.
 
 ## License
 
