@@ -5,110 +5,107 @@
 <h1 align="center">Kotatsu Desktop</h1>
 
 <p align="center">
-  <strong>Lecteur de mangas gratuit pour PC, sous Windows et Linux.</strong><br>
-  Lisez vos mangas, webtoons et BD en ligne ou hors ligne, et vos fichiers CBZ, CBR et ZIP.<br>
-  <em>A free manga reader for Windows and Linux — the desktop companion of Kotatsu.</em>
+  <strong>A free manga reader for Windows and Linux.</strong><br>
+  Read manga, manhwa, webtoons and comics online or offline, and open your own CBZ, CBR and ZIP files.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Kotatsu-Redo/Kotatsu-Redo"><img src="https://img.shields.io/badge/inspir%C3%A9%20de-Kotatsu--Redo-6d5cf0?logo=github" alt="Inspiré de Kotatsu-Redo"></a>
-  <img src="https://img.shields.io/badge/Windows%20%7C%20Linux-lecteur%20de%20mangas-444" alt="Windows et Linux">
-  <img src="https://img.shields.io/badge/licence-GPL--3.0-444" alt="Licence GPL-3.0">
+  <a href="https://github.com/Kotatsu-Redo/Kotatsu-Redo"><img src="https://img.shields.io/badge/inspired%20by-Kotatsu--Redo-6d5cf0?logo=github" alt="Inspired by Kotatsu-Redo"></a>
+  <img src="https://img.shields.io/badge/Windows%20%7C%20Linux-manga%20reader-444" alt="Windows and Linux">
+  <img src="https://img.shields.io/badge/license-GPL--3.0-444" alt="GPL-3.0 license">
 </p>
 
-> Version de bureau de **[Kotatsu-Redo](https://github.com/Kotatsu-Redo/Kotatsu-Redo)** par [@Kotatsu-Redo](https://github.com/Kotatsu-Redo) : un grand merci à toute l'équipe pour l'application Android et pour [kotatsu-parsers-redo](https://github.com/Kotatsu-Redo/kotatsu-parsers-redo), sans qui ce projet n'existerait pas.
+> Desktop version of **[Kotatsu-Redo](https://github.com/Kotatsu-Redo/Kotatsu-Redo)** by [@Kotatsu-Redo](https://github.com/Kotatsu-Redo): many thanks to the whole team for the Android app and for [kotatsu-parsers-redo](https://github.com/Kotatsu-Redo/kotatsu-parsers-redo), without which this project would not exist.
 
-![Kotatsu Desktop, lecteur de mangas pour PC](docs/screenshots/accueil.png)
+![Kotatsu Desktop, a manga reader for PC](docs/screenshots/accueil.png)
 
-Kotatsu Desktop est un **lecteur de mangas pour ordinateur**. Il reprend les fonctions de l'application Android [Kotatsu-Redo](https://github.com/Kotatsu-Redo/Kotatsu-Redo), avec une interface pensée pour un grand écran, le clavier et la souris.
+Kotatsu Desktop is a **manga reader for your computer**. It brings the features of the Android app [Kotatsu-Redo](https://github.com/Kotatsu-Redo/Kotatsu-Redo) to the desktop, with an interface designed for a large screen, a keyboard and a mouse.
 
-Vous lisez déjà sur votre téléphone avec Kotatsu, Mihon ou Tachiyomi ? Kotatsu Desktop est fait pour retrouver la même chose sur votre PC : votre bibliothèque, vos sources et votre progression.
+Already reading on your phone with Kotatsu, Mihon or Tachiyomi? Kotatsu Desktop gives you the same on your PC: your library, your sources and your progress.
 
-## Ce qu'il sait faire
+> The interface is currently available in **French** only.
 
-- **Lire des mangas en ligne** depuis plus de 900 sites, en français comme dans d'autres langues, avec recherche, genres et filtres.
-- **Lire vos fichiers** : CBZ, ZIP, CBR et dossiers d'images. Choisissez votre dossier de mangas, les séries sont repérées toutes seules.
-- **Lire hors ligne** : choisissez les chapitres à télécharger, un par un ou par intervalle, puis lisez sans connexion.
-- **Afficher sa bibliothèque à sa façon** : grille, mur de couvertures, cartes détaillées (état, note, genres, résumé, avancement) ou liste ; les tomes d'une série peuvent aussi s'afficher avec leur couverture.
-- **Suivre ses lectures sur AniList et MyAnimeList** : reliez un manga à votre compte, les chapitres terminés y sont reportés.
-- **Renommer un manga** dans l'application, sans toucher à vos fichiers.
-- **Un vrai lecteur de bureau** : page simple ou double page, sens manga (de droite à gauche), défilement vertical ou webtoon, zoom, loupe, rotation, vignettes des pages, rognage des marges, réglage des couleurs, défilement automatique, plein écran.
-- **Des raccourcis clavier pour tout** : tourner les pages, changer de chapitre, de mode ou d'ajustement, aller à une page… La touche `?` les affiche.
-- **Retrouver vos lectures du téléphone** : la sauvegarde de Kotatsu sur Android s'importe telle quelle (historique, favoris, signets, sources, réglages, statistiques), et vos téléchargements Android se lisent directement.
-- **Rester à jour** : les nouveaux chapitres de vos séries sont repérés, notifiés, et peuvent se télécharger seuls.
-- **Garder la main sur ses données** : favoris rangés par catégories, statistiques de lecture, sauvegardes automatiques, verrouillage par mot de passe, thème clair, sombre ou noir pur.
+## Features
 
-## Captures d'écran
+- **Read manga online** from more than 900 sites in many languages, with search, genres and filters.
+- **Read your own files**: CBZ, ZIP, CBR and image folders. Pick your manga folder and the series are detected automatically.
+- **Read offline**: choose the chapters to download, one by one or by range, then read without a connection.
+- **Show your library your way**: grid, cover wall, detailed cards (status, rating, genres, summary, progress) or list. The volumes of a series can be shown with their covers too.
+- **Track your reading on AniList and MyAnimeList**: link a manga to your account and finished chapters are reported to it.
+- **Rename a manga** inside the app, without touching your files.
+- **A real desktop reader**: single or double page, right-to-left manga mode, vertical or webtoon scrolling, zoom, magnifier, rotation, page thumbnails, margin cropping, colour adjustments, auto-scroll, full screen.
+- **Keyboard shortcuts for everything**: turn pages, change chapter, mode or fit, jump to a page… Press `?` to see them all.
+- **Bring your reading over from your phone**: a Kotatsu backup from Android imports as it is (history, favourites, bookmarks, sources, settings, statistics), and your Android downloads can be read directly.
+- **Stay up to date**: new chapters of your series are detected, notified and can be downloaded automatically.
+- **Keep control of your data**: favourites sorted into categories, reading statistics, automatic backups, password lock, light, dark or pure black theme.
+
+## Screenshots
 
 | | |
 | --- | --- |
-| ![Favoris rangés par catégories](docs/screenshots/favoris.png) | ![Fiche d'un manga en thème sombre](docs/screenshots/fiche.png) |
-| *Les favoris, rangés par catégories* | *La fiche d'un manga, en thème sombre* |
-| ![Lecteur de mangas en double page avec ses réglages](docs/screenshots/lecteur.png) | ![Import de fichiers CBZ et CBR](docs/screenshots/import.png) |
-| *Le lecteur en double page et ses réglages* | *L'import des mangas déjà sur l'ordinateur* |
-| ![Bibliothèque en cartes détaillées](docs/screenshots/cartes.png) | |
-| *La vue en cartes détaillées* | |
+| ![Favourites sorted into categories](docs/screenshots/favoris.png) | ![A manga page in the dark theme](docs/screenshots/fiche.png) |
+| *Favourites, sorted into categories* | *A manga page, in the dark theme* |
+| ![Manga reader in double page with its settings](docs/screenshots/lecteur.png) | ![Importing CBZ and CBR files](docs/screenshots/import.png) |
+| *The reader in double page, with its settings* | *Importing the manga already on your computer* |
+| ![Library as detailed cards](docs/screenshots/cartes.png) | |
+| *The detailed card view* | |
 
-Les œuvres visibles sur ces captures ont été créées pour l'occasion.
+The works shown in these screenshots were created for the occasion.
 
-## Ajouter les mangas de son ordinateur
+## Adding the manga on your computer
 
-Dans **Sur ce PC → Importer un dossier**, choisissez le dossier où vous rangez vos mangas. Les séries sont repérées toutes seules : vous pouvez corriger leur titre, en laisser de côté, ou les ranger directement dans une catégorie de favoris.
+In **Sur ce PC → Importer un dossier** (*On this PC → Import a folder*), choose the folder where you keep your manga. Series are detected automatically: you can fix their titles, leave some out, or put them straight into a favourites category.
 
-Au lancement, l'application vérifie en quelques instants ce qui a changé dans vos dossiers : seuls les mangas ajoutés ou modifiés sont relus.
+At start-up, the app quickly checks what changed in your folders: only added or modified manga are read again.
 
-Pour retirer un manga, faites un clic droit sur sa couverture. Vous choisissez alors de garder ses fichiers ou de les envoyer à la corbeille.
+To remove a manga, right-click its cover. You then choose whether to keep its files or send them to the trash.
 
-## Relier AniList ou MyAnimeList
+## Connecting AniList or MyAnimeList
 
-Dans **Réglages → Suivi**, chaque service vous demande de créer une seule fois un identifiant gratuit :
+In **Réglages → Suivi** (*Settings → Tracking*), each service asks you to create a free client identifier, once:
 
-1. Ouvrez la page de création depuis le bouton proposé, et collez-y l'adresse de retour affichée par l'application (sur MyAnimeList, choisissez le type « other »).
-2. Copiez l'identifiant client (« Client ID ») dans Kotatsu Desktop, puis connectez-vous.
-3. Sur la fiche d'un manga, ouvrez **Suivi** et choisissez l'œuvre correspondante.
+1. Open the creation page with the button provided, and paste the redirect address shown by the app (on MyAnimeList, choose the type “other”).
+2. Copy the “Client ID” into Kotatsu Desktop, then sign in.
+3. On a manga page, open **Suivi** (*Tracking*) and pick the matching work.
 
-## Reprendre ses données du téléphone
+## Bringing your data over from your phone
 
-1. Dans Kotatsu sur Android : **Réglages → Sauvegarde et restauration → Créer une sauvegarde**.
-2. Copiez le fichier `.bk.zip` sur l'ordinateur.
-3. Dans Kotatsu Desktop : **Réglages → Sauvegardes → Importer**.
+1. In Kotatsu on Android: **Settings → Backup and restore → Create backup**.
+2. Copy the `.bk.zip` file to your computer.
+3. In Kotatsu Desktop: **Réglages → Sauvegardes → Importer** (*Settings → Backups → Import*).
 
-Pour les mangas téléchargés sur le téléphone, copiez le dossier `Android/data/io.github.kotatsuredo.kotatsu/files/manga` (et `Download/Manga` si vous l'utilisez), puis choisissez-le dans **Sur ce PC → Importer un dossier**.
+For the manga downloaded on your phone, copy the folder `Android/data/io.github.kotatsuredo.kotatsu/files/manga` (and `Download/Manga` if you use it), then pick it in **Sur ce PC → Importer un dossier**.
 
-## Où sont rangées vos données
+## Where your data is stored
 
 | | Windows | Linux |
 | --- | --- | --- |
-| Bibliothèque et réglages | `%APPDATA%\Kotatsu Desktop` | `~/.config/Kotatsu Desktop` |
-| Sauvegardes automatiques | `Documents\Kotatsu\Sauvegardes` | `~/Documents/Kotatsu/Sauvegardes` |
-| Téléchargements | `Documents\Kotatsu` | `~/Documents/Kotatsu` |
-| Cache des images | `%LOCALAPPDATA%\Kotatsu Desktop\Cache` | `~/.cache/Kotatsu Desktop` |
+| Library and settings | `%APPDATA%\Kotatsu Desktop` | `~/.config/Kotatsu Desktop` |
+| Automatic backups | `Documents\Kotatsu\Sauvegardes` | `~/Documents/Kotatsu/Sauvegardes` |
+| Downloads | `Documents\Kotatsu` | `~/Documents/Kotatsu` |
+| Image cache | `%LOCALAPPDATA%\Kotatsu Desktop\Cache` | `~/.cache/Kotatsu Desktop` |
 
-Les dossiers de sauvegarde et de téléchargement se changent dans les réglages. **Réglages → À propos** ouvre chacun d'eux.
+The backup and download folders can be changed in the settings. **Réglages → À propos** (*Settings → About*) opens each of them.
 
-## In English
+## Disclaimer
 
-**Kotatsu Desktop** is a free and open-source **manga reader for Windows and Linux**. It brings the features of the Android app [Kotatsu-Redo](https://github.com/Kotatsu-Redo/Kotatsu-Redo) to the desktop: read manga, manhwa, webtoons and comics online from 900+ sources or offline, open your own **CBZ, CBR and ZIP** files, import your Kotatsu backup from your phone, and enjoy a reader built for keyboard and mouse (double-page spreads, right-to-left manga mode, webtoon scrolling, zoom, magnifier, rotation, page thumbnails, keyboard shortcuts), plus AniList and MyAnimeList tracking. The interface is currently in French.
+- Kotatsu Desktop **does not host or distribute any content**. It displays what third-party sites publish, and they alone are responsible for it.
+- Respect copyright and the laws of your country. Whenever you can, support authors and publishers by buying their work.
+- Sites change often: a source may stop working overnight.
+- This project is **independent**: it is not affiliated with or endorsed by the Kotatsu-Redo team, nor by any of the sites reachable from the app.
+- The app is provided **without any warranty**, as stated in its license.
 
-## Avertissements
+## License
 
-- Kotatsu Desktop **n'héberge ni ne distribue aucun contenu**. Il affiche ce que publient des sites tiers, qui en sont seuls responsables.
-- Respectez les droits d'auteur et les lois de votre pays. Quand c'est possible, soutenez les auteurs et éditeurs en achetant leurs œuvres.
-- Les sites changent souvent : une source peut cesser de fonctionner du jour au lendemain.
-- Ce projet est **indépendant** : il n'est ni affilié à l'équipe de Kotatsu-Redo, ni soutenu par elle, ni par aucun des sites accessibles depuis l'application.
-- L'application est fournie **sans aucune garantie**, comme le précise sa licence.
+Kotatsu Desktop is free software, distributed under the **GNU GPL v3**: see [LICENSE](LICENSE).
 
-## Licence
+## Acknowledgements
 
-Kotatsu Desktop est un logiciel libre, distribué sous licence **GNU GPL v3** : voir [LICENSE](LICENSE).
-
-## Remerciements
-
-- [Kotatsu-Redo](https://github.com/Kotatsu-Redo/Kotatsu-Redo), l'application dont celle-ci s'inspire, et dont l'icône a été reprise et recolorée
-- [kotatsu-parsers-redo](https://github.com/Kotatsu-Redo/kotatsu-parsers-redo), qui donne accès aux sites de lecture
-- [YACReader](https://github.com/YACReader/yacreader) et [Houdoku](https://github.com/xgi/houdoku), dont le lecteur s'est inspiré
-- La police [Manrope](https://github.com/sharanda/manrope), sous licence SIL Open Font
+- [Kotatsu-Redo](https://github.com/Kotatsu-Redo/Kotatsu-Redo), the app this one is inspired by, whose icon was reused and recoloured
+- [kotatsu-parsers-redo](https://github.com/Kotatsu-Redo/kotatsu-parsers-redo), which gives access to the reading sites
+- [YACReader](https://github.com/YACReader/yacreader) and [Houdoku](https://github.com/xgi/houdoku), which inspired the reader
+- The [Manrope](https://github.com/sharanda/manrope) font, under the SIL Open Font License
 
 ---
 
-Pour compiler l'application ou y contribuer : [docs/DEVELOPPEMENT.md](docs/DEVELOPPEMENT.md). Ce qui est repris de l'application Android, et ce qui manque encore : [docs/PARITE.md](docs/PARITE.md).
+To build the app or contribute: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). What is carried over from the Android app, and what is still missing: [docs/PARITY.md](docs/PARITY.md).

@@ -2,7 +2,7 @@
   "name": "kotatsu-desktop",
   "productName": "Kotatsu Desktop",
   "version": "0.1.0",
-  "description": "Lecteur de mangas pour Windows et Linux, version de bureau de Kotatsu-Redo",
+  "description": "Manga reader for Windows and Linux, desktop version of Kotatsu-Redo",
   "keywords": ["manga", "manga-reader", "comic-reader", "cbz", "cbr", "webtoon", "kotatsu", "desktop", "electron"],
   "license": "GPL-3.0-or-later",
   "private": true,
