@@ -15,13 +15,19 @@
 | `npm run dev` | Development with hot reload (after one `npm run engine`) |
 | `npm test` | Unit tests |
 | `npm run typecheck` | Type checking |
-| `npm run dist` | Installable package with a trimmed Java runtime: `.exe` on Windows, AppImage on Linux |
+| `npm run dist` | Installable package with a trimmed Java runtime: `.exe` on Windows, AppImage and `.tar.gz` on Linux |
 
 Each package is built on the system it targets. `KOTATSU_DATA_DIR=<folder>` runs the app on a test profile.
 
 ## Releases
 
-Set `version` in `package.json`, then push the matching `v*` tag. GitHub Actions builds the AppImage and the Windows installer and creates a draft release with both files, to publish from the Releases page. Running the “Release” workflow by hand from the Actions tab only keeps the files as artifacts. The AniList client ID comes from the `ANILIST_CLIENT_ID` repository variable.
+Set `version` in `package.json` and add the version to the `<releases>` of `flatpak/io.github.djantche.kotatsu-desktop.metainfo.xml`, then push the matching `v*` tag. GitHub Actions builds the AppImage, the Linux archive and the Windows installer and creates a draft release with these files, to publish from the Releases page. Running the “Release” workflow by hand from the Actions tab only keeps the files as artifacts. The AniList client ID comes from the `ANILIST_CLIENT_ID` repository variable.
+
+The app updates itself from these releases (Settings → About, on by default): `electron-updater` reads `latest.yml` / `latest-linux.yml` from the latest *published* release, so a draft is ignored until published, and only builds made after this was added can update. It works from the installer on Windows and from the AppImage on Linux. To try an update without publishing, build two versions, serve the output folder over HTTP and start the older one with `KOTATSU_UPDATE_URL=http://127.0.0.1:8099`.
+
+### Flathub
+
+`flatpak/` holds the Flathub manifest, the `.desktop` file and the AppStream metadata. The manifest repackages the `.tar.gz` of the release, which embeds the other two files and the icon (`extraFiles` in `electron-builder.yml`). The Flatpak updates through Flathub, so the built-in updater stays off there. The copy of the manifest that counts is the one in the `flathub/io.github.djantche.kotatsu-desktop` repository: once a release is published, Flathub's bot opens a pull request there with the new archive.
 
 ## Layout
 
@@ -33,9 +39,9 @@ Set `version` in `package.json`, then push the matching `v*` tag. GitHub Actions
 | `shared/` | Shared types and translations |
 | `tests/` | Unit tests |
 
-## AniList client ID
+## AniList and MyAnimeList client IDs
 
-Put `ANILIST_CLIENT_ID=…` in a `.env` file at the root before building: it is embedded in the app, so users only have to sign in. The redirect URL of that AniList client must be `http://localhost/kotatsu-desktop`. Without it, the app asks each user for their own client ID. The client secret is never needed.
+Put `ANILIST_CLIENT_ID=…` and `MAL_CLIENT_ID=…` in a `.env` file at the root before building: they are embedded in the app, so users only have to sign in. The redirect URL of both clients must be `http://localhost/kotatsu-desktop`. Without an ID, the app asks each user for their own. Client secrets are never needed. In the release workflow, the IDs come from the repository variables of the same names.
 
 ## Translations
 

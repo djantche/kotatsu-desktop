@@ -1,0 +1,50 @@
+# Flathub manifest. It repackages the Linux archive published on GitHub Releases
+# (built by .github/workflows/release.yml), which already contains the .desktop file,
+# the AppStream metadata and the icon from this folder.
+id: io.github.djantche.kotatsu-desktop
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+base: org.electronjs.Electron2.BaseApp
+base-version: '26.08'
+command: kotatsu-desktop
+separate-locales: false
+
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # Downloads and backups, in ~/Documents/Kotatsu as outside Flatpak
+  - --filesystem=xdg-documents/Kotatsu:create
+  # Pages saved as images
+  - --filesystem=xdg-pictures
+  - --talk-name=org.freedesktop.Notifications
+
+modules:
+  - name: kotatsu-desktop
+    buildsystem: simple
+    build-commands:
+      - cp -a app /app/kotatsu-desktop
+      - install -Dm755 kotatsu-desktop.sh /app/bin/kotatsu-desktop
+      - install -Dm644 app/flatpak/${FLATPAK_ID}.desktop -t /app/share/applications
+      - install -Dm644 app/flatpak/${FLATPAK_ID}.metainfo.xml -t /app/share/metainfo
+      - install -Dm644 app/flatpak/${FLATPAK_ID}.svg -t /app/share/icons/hicolor/scalable/apps
+      - rm -r /app/kotatsu-desktop/flatpak
+    sources:
+      - type: archive
+        dest: app
+        only-arches: [x86_64]
+        url: https://github.com/djantche/kotatsu-desktop/releases/download/v0.2.0/Kotatsu-Desktop-0.2.0-x64.tar.gz
+        sha256: '0000000000000000000000000000000000000000000000000000000000000000'
+        x-checker-data:
+          type: json
+          url: https://api.github.com/repos/djantche/kotatsu-desktop/releases/latest
+          version-query: .tag_name | sub("^v"; "")
+          url-query: .assets[] | select(.name | test("x64\\.tar\\.gz$")) | .browser_download_url
+      - type: script
+        dest-filename: kotatsu-desktop.sh
+        commands:
+          - export TMPDIR="$XDG_RUNTIME_DIR/app/$FLATPAK_ID"
+          - exec zypak-wrapper /app/kotatsu-desktop/kotatsu-desktop "$@"

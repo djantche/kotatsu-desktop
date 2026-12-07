@@ -1,4 +1,4 @@
-# Builds the Linux AppImage and the Windows installer. A "v*" tag also creates a draft release with both files.
+# Builds the Linux AppImage and archive (the latter for Flathub) and the Windows installer. A "v*" tag also creates a draft release with these files.
 name: Release
 
 on:
@@ -32,12 +32,16 @@ jobs:
       - run: npm run dist -- --publish never
         env:
           ANILIST_CLIENT_ID: ${{ vars.ANILIST_CLIENT_ID }}
+          MAL_CLIENT_ID: ${{ vars.MAL_CLIENT_ID }}
       - uses: actions/upload-artifact@v7
         with:
           name: kotatsu-${{ runner.os }}
           path: |
             release/*.AppImage
+            release/*.tar.gz
             release/*.exe
+            release/*.blockmap
+            release/latest*.yml
           if-no-files-found: error
 
   release:

@@ -2,6 +2,10 @@ appId: org.kotatsu.desktop
 productName: Kotatsu Desktop
 # No spaces: GitHub renames release files that have some
 artifactName: Kotatsu-Desktop-${version}-${arch}.${ext}
+publish:
+  provider: github
+  owner: djantche
+  repo: kotatsu-desktop
 directories:
   output: release
 files:
@@ -14,8 +18,15 @@ extraResources:
   - from: build/jre
     to: jre
 linux:
-  target: [AppImage]
+  # The tar.gz archive is the one repackaged by the Flatpak (see flatpak/)
+  target: [AppImage, tar.gz]
   category: Graphics
+  extraFiles:
+    - from: flatpak
+      to: flatpak
+      filter: ['*.desktop', '*.metainfo.xml']
+    - from: build/icon.svg
+      to: flatpak/io.github.djantche.kotatsu-desktop.svg
 win:
   target: [nsis]
 mac:

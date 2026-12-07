@@ -4,7 +4,7 @@ import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { mkdir, rm, writeFile, stat } from 'node:fs/promises'
 import path from 'node:path'
-import type { Api, ApiMethod, AppError, AuthState, ImportCandidate, Manga, Settings, SyncStep, SyncSummary } from '../shared/types'
+import type { Api, ApiMethod, AppError, AuthState, ImportCandidate, Manga, Settings, StatsStyle, SyncStep, SyncSummary } from '../shared/types'
 import type { Accounts } from './accounts'
 import { backupFileName, exportBackup, importBackup } from './backup'
 import { browse, solveChallenge, sourceSession } from './browser'
@@ -22,6 +22,7 @@ import { trashTargets } from './removal'
 import { reachable, signature, topEntries } from './sync'
 import type { Sources } from './sources'
 import type { Tracker } from './tracker'
+import type { Updater } from './updates'
 import { getLocale, t } from '../shared/i18n.ts'
 
 export interface Context {
@@ -34,6 +35,7 @@ export interface Context {
   window: () => BrowserWindow | null
   settings: () => Settings
   applySettings: (patch: Partial<Settings>) => Promise<Settings>
+  updater: Updater
   allowedPath: (file: string) => boolean
   userAgent: string
   cacheDir: string
@@ -318,18 +320,19 @@ export function createHandlers(ctx: Context): Handlers {
       const manga = db.manga(id)
       return manga ? db.item(manga) : null
     },
-    'manga.details': async (id, force) => {
+    // Ce qui est déjà connu est rendu aussitôt, sans attendre la source : hors ligne, la fiche doit s'ouvrir quand même.
+    // Seul un manga jamais chargé, ou un rafraîchissement demandé, passe par le réseau.
+    'manga.details': async (id, refresh) => {
       let manga = db.requireManga(id)
       let chapters = db.chapters(id)
-      let offline: string | null = null
-      const stale = db.get<{ details_at: number }>('SELECT details_at FROM manga WHERE id = ?', id)!.details_at
-      if (force || !chapters || Date.now() - stale > 10 * 60_000) {
+      const age = Date.now() - db.get<{ details_at: number }>('SELECT details_at FROM manga WHERE id = ?', id)!.details_at
+      let stale = !refresh && !!chapters && age > 10 * 60_000
+      if (refresh || !chapters) {
         try {
           manga = await sources.refresh(id)
           chapters = manga.chapters
         } catch (error) {
           if (!chapters) throw error
-          offline = (error as Error).message
         }
       }
       const readingMs = db.get<{ ms: number }>('SELECT COALESCE(SUM(ms), 0) AS ms FROM stats WHERE manga_id = ?', id)!.ms
@@ -342,7 +345,7 @@ export function createHandlers(ctx: Context): Handlers {
         newChapters: db.item(manga).newChapters,
         prefs: db.prefs(id),
         readingMs,
-        offline,
+        stale,
       }
     },
     'manga.related': async (id) => {
@@ -710,21 +713,107 @@ export function createHandlers(ctx: Context): Handlers {
     'suggestions.list': () => items('SELECT m.data FROM manga m JOIN suggestions s ON s.manga_id = m.id ORDER BY s.rank'),
     'suggestions.refresh': () => tracker.suggest(),
 
-    'stats.get': (days) => {
-      const since = days > 0 ? `date('now', 'localtime', '-${Math.floor(days) - 1} days')` : `'0000-00-00'`
-      const total = db.get<{ ms: number; pages: number }>(
-        `SELECT COALESCE(SUM(ms), 0) AS ms, COALESCE(SUM(pages), 0) AS pages FROM stats WHERE day >= ${since}`,
-      )!
+    'stats.get': async (days, style, genre) => {
+      const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+      const parse = (value: string) => new Date(+value.slice(0, 4), +value.slice(5, 7) - 1, +value.slice(8, 10))
+      const today = new Date()
+      const since = days > 0 ? day(new Date(today.getFullYear(), today.getMonth(), today.getDate() - Math.floor(days) + 1)) : '0000-00-00'
+
+      // Le type vient de la source ; on garde la dernière table connue pour ne pas dépendre du moteur
+      let types = db.value<Record<string, string>>('sourceTypes', {})
+      try {
+        types = Object.fromEntries((await sources.list()).map((s) => [s.name, s.contentType]))
+        db.setValue('sourceTypes', types)
+      } catch {
+        /* moteur indisponible : table précédente */
+      }
+      const STYLES: Record<string, StatsStyle> = { MANGA: 'manga', ONE_SHOT: 'manga', DOUJINSHI: 'manga', HENTAI: 'manga', MANHWA: 'webtoon', MANHUA: 'webtoon', COMICS: 'comics' }
+      const known = new Map<string, { style: StatsStyle; genres: Map<string, string> }>()
+      for (const row of db.all<{ id: string; source: string; data: string }>('SELECT id, source, data FROM manga WHERE id IN (SELECT manga_id FROM stats)')) {
+        const genres = new Map<string, string>()
+        for (const tag of (JSON.parse(row.data) as Manga).tags ?? []) genres.set(tag.title.trim().toLowerCase(), tag.title.trim())
+        // Beaucoup de sources de webtoons sont déclarées « manga » : les tags du titre tranchent alors
+        const names = [...genres.keys()].join('|')
+        let kind: StatsStyle = row.source === 'LOCAL' ? 'local' : (STYLES[types[row.source]] ?? 'other')
+        if (kind === 'manga' || kind === 'other') {
+          if (/webtoon|manhwa|manhua|long.?strip|web comic/.test(names)) kind = 'webtoon'
+          else if (/(^|\|)(comics?|western|superhero|super-héros)(\||$)/.test(names)) kind = 'comics'
+        }
+        known.set(row.id, { style: kind, genres })
+      }
+
+      const rows = db.all<{ manga_id: string; day: string; ms: number; pages: number }>('SELECT manga_id, day, ms, pages FROM stats WHERE day >= ?', since)
+      const withStyle = (r: { manga_id: string }) => !style || known.get(r.manga_id)?.style === style
+      const withGenre = (r: { manga_id: string }) => !genre || known.get(r.manga_id)?.genres.has(genre)
+      const kept = rows.filter((r) => withStyle(r) && withGenre(r))
+
+      const perDay = new Map<string, number>()
+      const perManga = new Map<string, { ms: number; pages: number }>()
+      const weekdays = Array<number>(7).fill(0)
+      for (const r of kept) {
+        perDay.set(r.day, (perDay.get(r.day) ?? 0) + r.ms)
+        const m = perManga.get(r.manga_id) ?? { ms: 0, pages: 0 }
+        m.ms += r.ms
+        m.pages += r.pages
+        perManga.set(r.manga_id, m)
+        weekdays[(parse(r.day).getDay() + 6) % 7] += r.ms
+      }
+
+      // Jours continus : les jours sans lecture comptent aussi dans le graphique
+      const first = days > 0 ? since : ([...perDay.keys()].sort()[0] ?? day(today))
+      const series: { day: string; ms: number }[] = []
+      for (let d = parse(first); day(d) <= day(today); d.setDate(d.getDate() + 1)) series.push({ day: day(d), ms: perDay.get(day(d)) ?? 0 })
+
+      // Les styles se comptent avec le filtre de genre, les genres avec le filtre de style
+      const styles = new Map<StatsStyle, { ms: number; pages: number; ids: Set<string> }>()
+      for (const r of rows.filter(withGenre)) {
+        const key = known.get(r.manga_id)?.style ?? 'other'
+        const v = styles.get(key) ?? { ms: 0, pages: 0, ids: new Set() }
+        v.ms += r.ms
+        v.pages += r.pages
+        v.ids.add(r.manga_id)
+        styles.set(key, v)
+      }
+      const genres = new Map<string, { title: string; ms: number; ids: Set<string> }>()
+      for (const r of rows.filter(withStyle)) {
+        for (const [key, title] of known.get(r.manga_id)?.genres ?? []) {
+          const v = genres.get(key) ?? { title, ms: 0, ids: new Set() }
+          v.ms += r.ms
+          v.ids.add(r.manga_id)
+          genres.set(key, v)
+        }
+      }
+
+      const all = db.all<{ day: string }>('SELECT DISTINCT day FROM stats ORDER BY day').map((r) => r.day)
+      let longest = 0
+      let run = 0
+      all.forEach((d, i) => {
+        run = i > 0 && Math.round((parse(d).getTime() - parse(all[i - 1]).getTime()) / 864e5) === 1 ? run + 1 : 1
+        longest = Math.max(longest, run)
+      })
+      const yesterday = day(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1))
+      const last = all.at(-1)
+      const current = last === day(today) || last === yesterday ? run : 0
+
+      const best = series.reduce<{ day: string; ms: number } | null>((b, d) => (d.ms > (b?.ms ?? 0) ? d : b), null)
       return {
-        totalMs: total.ms,
-        totalPages: total.pages,
-        days: db.all(`SELECT day, SUM(ms) AS ms FROM stats WHERE day >= ${since} GROUP BY day ORDER BY day`),
-        manga: db
-          .all(
-            `SELECT manga_id, SUM(ms) AS ms, SUM(pages) AS pages FROM stats WHERE day >= ${since}
-             GROUP BY manga_id ORDER BY ms DESC LIMIT 50`,
-          )
-          .map((r) => ({ manga: db.item(db.requireManga(r.manga_id)), ms: r.ms, pages: r.pages })),
+        totalMs: kept.reduce((n, r) => n + r.ms, 0),
+        totalPages: kept.reduce((n, r) => n + r.pages, 0),
+        series: perManga.size,
+        activeDays: perDay.size,
+        days: series,
+        weekdays,
+        best,
+        streak: { current, longest },
+        styles: [...styles].map(([style, v]) => ({ style, ms: v.ms, pages: v.pages, series: v.ids.size })).sort((a, b) => b.ms - a.ms),
+        genres: [...genres]
+          .map(([key, v]) => ({ key, title: v.title, ms: v.ms, series: v.ids.size }))
+          .sort((a, b) => b.ms - a.ms)
+          .slice(0, 24),
+        manga: [...perManga]
+          .sort((a, b) => b[1].ms - a[1].ms)
+          .slice(0, 50)
+          .map(([id, v]) => ({ manga: db.item(db.requireManga(id)), ms: v.ms, pages: v.pages })),
       }
     },
     'stats.clear': () => {
@@ -847,6 +936,10 @@ export function createHandlers(ctx: Context): Handlers {
     },
     'app.locked': () => ctx.lock.locked,
     'app.locale': () => getLocale(),
+    'update.state': () => ctx.updater.state,
+    'update.check': () => ctx.updater.check(true),
+    'update.download': () => ctx.updater.download(),
+    'update.install': () => ctx.updater.install(),
     'browser.resolve': async (error: AppError) => {
       if (!error.url) return false
       const userAgent = error.userAgent ?? ctx.userAgent

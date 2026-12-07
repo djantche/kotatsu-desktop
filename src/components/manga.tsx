@@ -458,7 +458,7 @@ export function ViewSwitch() {
           value={settings.gridSize}
           format={(v) => `${v} px`}
           onChange={(gridSize) => update({ gridSize })}
-          className="w-24"
+          className="w-24 mr-1"
         />
       )}
       <Select label={t('Layout')} align="end" value={settings.listMode} onChange={(listMode) => update({ listMode })} options={localize(VIEWS)} />

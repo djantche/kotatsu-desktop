@@ -119,7 +119,7 @@ export function Chip({ active, tone, onClick, children }: {
 }
 
 export const inputClass =
-  'h-10 rounded-xl border border-transparent bg-soft px-3.5 text-ink placeholder:text-muted transition focus:border-accent focus:outline-none'
+  'h-10 rounded-xl border border-transparent bg-soft px-3.5 text-ink placeholder:text-muted transition focus:outline-none'
 
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={`${inputClass} ${props.className ?? ''}`} />

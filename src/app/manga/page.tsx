@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Chapter, Details } from '../../../shared/types'
 import { Cover, FavouriteModal, MangaCollection, RenameModal } from '@/components/manga'
 import { Alternatives } from '@/components/alternatives'
@@ -24,11 +24,22 @@ export default function MangaPage() {
 function Description({ text, collapsible }: { text: string; collapsible: boolean }) {
   const [open, setOpen] = useState(!collapsible)
   const plain = useMemo(() => plainText(text), [text])
-  const long = plain.length > 320
+  const paragraph = useRef<HTMLParagraphElement>(null)
+  // Le bouton n'a de sens que si le texte est réellement coupé, ce que seule la mise en page sait
+  const [cut, setCut] = useState(false)
+  useEffect(() => {
+    const element = paragraph.current
+    if (!element || open) return
+    const measure = () => setCut(element.scrollHeight > element.clientHeight + 1)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [plain, open])
   return (
     <div className="max-w-3xl">
-      <p className={`selectable leading-relaxed whitespace-pre-line text-muted ${!open && long ? 'line-clamp-4' : ''}`}>{plain}</p>
-      {long && collapsible && (
+      <p ref={paragraph} className={`selectable leading-relaxed whitespace-pre-line text-muted ${!open ? 'line-clamp-4' : ''}`}>{plain}</p>
+      {cut && collapsible && (
         <button type="button" onClick={() => setOpen(!open)} className="mt-1 text-xs font-bold text-accent">
           {open ? t('Show less') : t('Read more')}
         </button>
@@ -154,7 +165,11 @@ function Chapters({ details, branch, reload }: { details: Details; branch: strin
             const marks = (
               <>
                 {bookmarks.some((b) => b.chapterId === chapter.id) && <Icon name="bookmark" size={15} filled className="text-accent" />}
-                {downloaded.includes(chapter.id) && <Icon name="download" size={15} className="text-emerald-500" />}
+                {downloaded.includes(chapter.id) && (
+                  <span title={t('Available on this PC')} aria-label={t('Available on this PC')} className="shrink-0 rounded-lg bg-emerald-500/12 p-1.5 text-emerald-600 dark:text-emerald-400">
+                    <Icon name="drive" size={18} />
+                  </span>
+                )}
                 {done && <Icon name="check" size={15} className="text-muted" />}
               </>
             )
@@ -176,7 +191,7 @@ function Chapters({ details, branch, reload }: { details: Details; branch: strin
                       )}
                       {isNew && <span className="absolute top-2 left-2 size-2.5 rounded-full bg-emerald-500" />}
                     </div>
-                    <span className="mt-2 flex items-start gap-1.5">
+                    <span className="mt-2 flex items-center gap-1.5">
                       <span className={`line-clamp-2 min-w-0 flex-1 text-xs leading-snug font-semibold ${done ? 'text-muted' : ''}`}>{chapterTitle(chapter)}</span>
                       {marks}
                     </span>
@@ -249,6 +264,15 @@ function MangaView({ id }: { id: string }) {
   const [alternatives, setAlternatives] = useState(false)
   const details = query.data
   const manga = details?.manga ?? known.data
+
+  // La fiche s'affiche avec ce qui est en mémoire ; la source est interrogée ensuite, sans rien bloquer
+  const refreshed = useRef<string | null>(null)
+  const { setData } = query
+  useEffect(() => {
+    if (!details?.stale || refreshed.current === id) return
+    refreshed.current = id
+    call('manga.details', id, true).then(setData, () => {})
+  }, [details?.stale, id, setData])
 
   if (!manga) {
     return query.error ? <ErrorView error={query.error} onRetry={query.reload} /> : <Spinner />
@@ -404,12 +428,6 @@ function MangaView({ id }: { id: string }) {
           )}
         </div>
       </div>
-
-      {details?.offline && (
-        <p className="selectable mt-8 rounded-2xl bg-amber-500/10 px-4 py-3 text-sm font-semibold text-amber-600 dark:text-amber-400">
-          {t('The source is not responding, here is the last known version.')}{' '}{details.offline}
-        </p>
-      )}
 
       <div className="mt-10 mb-5 flex flex-wrap items-center justify-between gap-3">
         <Tabs

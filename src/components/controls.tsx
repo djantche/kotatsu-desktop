@@ -170,7 +170,7 @@ export function Select<T extends string | number | null>({ value, options, onCha
           }
         }}
         className={`group inline-flex rounded-xl border border-line bg-surface font-semibold transition hover:border-softer hover:bg-soft ${
-          open ? 'border-accent/60 ring-3 ring-accent/15' : ''
+          open ? 'border-accent/60' : ''
         } ${
           stacked
             ? 'flex-col items-center justify-center gap-1 px-1 py-2 text-[11px]'
@@ -378,7 +378,7 @@ export function Slider({ value, min, max, step = 1, onChange, label, format, rev
         />
       </div>
       <span
-        className={`absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-accent bg-white shadow transition-transform group-focus-visible:ring-4 group-focus-visible:ring-accent/25 ${
+        className={`absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-accent bg-white shadow transition-transform ${
           dragging ? 'scale-125' : 'group-hover:scale-110'
         }`}
         style={{ left: `${position(value)}%` }}

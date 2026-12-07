@@ -12,9 +12,12 @@ await build({
   platform: 'node',
   target: 'node24',
   format: 'cjs',
-  external: ['electron'],
-  // L'identifiant AniList est public ; le secret n'est jamais intégré (la connexion ne s'en sert pas)
-  define: { 'process.env.ANILIST_CLIENT_ID': JSON.stringify(process.env.ANILIST_CLIENT_ID ?? '') },
+  external: ['electron', 'electron-updater'],
+  // Les identifiants de client sont publics (ils figurent dans l'adresse de connexion) ; un secret n'est jamais intégré
+  define: {
+    'process.env.ANILIST_CLIENT_ID': JSON.stringify(process.env.ANILIST_CLIENT_ID ?? ''),
+    'process.env.MAL_CLIENT_ID': JSON.stringify(process.env.MAL_CLIENT_ID ?? ''),
+  },
   sourcemap: true,
   logLevel: 'warning',
 })

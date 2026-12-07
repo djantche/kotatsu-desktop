@@ -8,7 +8,7 @@ import { t } from '../shared/i18n.ts'
 const NAMES: TrackerService[] = ['anilist', 'mal']
 
 /** Identifiants fournis avec l'application (voir scripts/electron.mjs) : rien à configurer pour ces services. */
-const BUILT_IN: Partial<Record<TrackerService, string>> = { anilist: process.env.ANILIST_CLIENT_ID }
+const BUILT_IN: Partial<Record<TrackerService, string>> = { anilist: process.env.ANILIST_CLIENT_ID, mal: process.env.MAL_CLIENT_ID }
 
 interface Stored {
   clientId?: string

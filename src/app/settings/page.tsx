@@ -1,15 +1,15 @@
 'use client'
 
 import { useSearchParams } from 'next/navigation'
-import { useState, type ReactNode } from 'react'
-import type { ClearTarget, Settings } from '../../../shared/types'
+import { useEffect, useState, type ReactNode } from 'react'
+import type { ClearTarget, Settings, UpdateState } from '../../../shared/types'
 import { MODES, SCALES, ShortcutsHelp, TapGrid } from '@/components/reader/panels'
 import { VIEWS } from '@/components/manga'
 import { AccountCard } from '@/components/tracking'
 import { useAction, useSettings, useToast } from '@/components/shell'
 import { Icon, type IconName } from '@/components/icons'
 import { Button, Input, Page, Select, Spinner, Toggle, useConfirm } from '@/components/ui'
-import { call, useQuery } from '@/lib/api'
+import { call, useEvent, useQuery } from '@/lib/api'
 import { formatBytes, formatDate } from '@/lib/format'
 import { t, tx } from '../../../shared/i18n'
 
@@ -402,6 +402,47 @@ function Privacy() {
   )
 }
 
+function Updates() {
+  const run = useAction()
+  const [state, setState] = useState<UpdateState | null>(null)
+  useEffect(() => {
+    call('update.state').then(setState, () => {})
+  }, [])
+  useEvent('update', setState)
+  if (!state) return null
+  const busy = state.status === 'checking' || state.status === 'downloading'
+  const hint = {
+    unsupported: t('Updates are only available in the installed app.'),
+    idle: t('Checks whether a newer version has been published.'),
+    checking: t('Checking…'),
+    none: t('You have the latest version.'),
+    available: t('Version {version} is available.', { version: state.version ?? '' }),
+    downloading: t('Downloading version {version}… {percent} %', { version: state.version ?? '', percent: state.percent ?? 0 }),
+    ready: t('Version {version} is ready: it is installed when you quit, or now.', { version: state.version ?? '' }),
+    error: t('Could not check for updates: {error}', { error: state.error ?? '' }),
+  }[state.status]
+  return (
+    <>
+      <Switch name="autoUpdate" label={t('Update automatically')} hint={t('New versions are downloaded in the background and installed when you quit.')} />
+      <Row label={t('Application updates')} hint={hint}>
+        {state.status === 'ready' ? (
+          <Button small variant="primary" icon="refresh" onClick={() => run(() => call('update.install'))}>
+            {t('Restart and update')}
+          </Button>
+        ) : state.status === 'available' ? (
+          <Button small variant="primary" icon="download" onClick={() => run(() => call('update.download'))}>
+            {t('Download')}
+          </Button>
+        ) : (
+          <Button small icon="refresh" disabled={busy || state.status === 'unsupported'} onClick={() => run(async () => setState(await call('update.check')))}>
+            {t('Check for updates')}
+          </Button>
+        )}
+      </Row>
+    </>
+  )
+}
+
 function About() {
   const run = useAction()
   const info = useQuery(() => call('app.info'), [])
@@ -424,6 +465,7 @@ function About() {
           </Button>
         </Row>
       ))}
+      <Updates />
       <Row label={t('Free software (GPL-3.0)')} hint={t('Inspired by Kotatsu-Redo. The app hosts no content.')}>
         <Button small icon="external" onClick={() => run(() => call('app.openExternal', 'https://github.com/Kotatsu-Redo/Kotatsu-Redo'))}>
           {t('Original project')}

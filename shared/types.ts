@@ -173,8 +173,8 @@ export interface Details {
   newChapters: number
   prefs: MangaPrefs
   readingMs: number
-  /** Vrai si la source n'a pas répondu et que les données viennent du cache. */
-  offline: string | null
+  /** Les données viennent du cache et gagneraient à être rafraîchies auprès de la source. */
+  stale: boolean
 }
 
 export interface ReaderPage {
@@ -217,10 +217,24 @@ export interface StatsEntry {
   pages: number
 }
 
+/** Le style d'une lecture, déduit du type de la source */
+export type StatsStyle = 'manga' | 'webtoon' | 'comics' | 'other' | 'local'
+
 export interface Stats {
   totalMs: number
   totalPages: number
+  /** Séries lues sur la période */
+  series: number
+  activeDays: number
+  /** Jours de la période, y compris ceux sans lecture, du plus ancien au plus récent */
   days: { day: string; ms: number }[]
+  /** Lundi à dimanche */
+  weekdays: number[]
+  best: { day: string; ms: number } | null
+  /** Jours consécutifs de lecture, sur tout l'historique */
+  streak: { current: number; longest: number }
+  styles: { style: StatsStyle; ms: number; pages: number; series: number }[]
+  genres: { key: string; title: string; ms: number; series: number }[]
   manga: StatsEntry[]
 }
 
@@ -240,6 +254,8 @@ export interface ColorFilter {
 export interface Settings {
   /** Langue de l'interface ; « system » suit celle du PC, l'anglais en repli */
   language: Language
+  /** Télécharge les nouvelles versions en arrière-plan ; elles s'installent à la fermeture */
+  autoUpdate: boolean
   theme: 'system' | 'light' | 'dark'
   amoled: boolean
   accent: string
@@ -331,6 +347,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   language: 'system',
+  autoUpdate: true,
   theme: 'system',
   amoled: false,
   accent: '#6d5cf0',
@@ -551,7 +568,7 @@ export interface Api {
   'source.clearCookies'(name: string): void
 
   'manga.get'(id: string): MangaItem | null
-  'manga.details'(id: string, force?: boolean): Details
+  'manga.details'(id: string, refresh?: boolean): Details
   'manga.related'(id: string): MangaItem[]
   'manga.alternatives'(id: string, source: string): MangaItem[]
   'manga.migrate'(fromId: string, toId: string): void
@@ -614,7 +631,7 @@ export interface Api {
   'suggestions.list'(): MangaItem[]
   'suggestions.refresh'(): number
 
-  'stats.get'(days: number): Stats
+  'stats.get'(days: number, style: StatsStyle | null, genre: string | null): Stats
   'stats.clear'(): void
 
   'search.history'(): string[]
@@ -639,6 +656,10 @@ export interface Api {
   'app.unlock'(password: string): boolean
   'app.locked'(): boolean
   'app.locale'(): Locale
+  'update.state'(): UpdateState
+  'update.check'(): UpdateState
+  'update.download'(): void
+  'update.install'(): void
   'browser.resolve'(error: AppError): boolean
   'browser.open'(url: string): void
 }
@@ -647,4 +668,11 @@ export type ApiMethod = keyof Api
 
 export type ApiResponse<T> = { ok: true; value: T } | { ok: false; error: AppError }
 
-export type AppEvent = 'downloads' | 'library' | 'updates' | 'fullscreen' | 'progress' | 'navigate' | 'sync'
+export interface UpdateState {
+  status: 'unsupported' | 'idle' | 'checking' | 'none' | 'available' | 'downloading' | 'ready' | 'error'
+  version?: string
+  percent?: number
+  error?: string
+}
+
+export type AppEvent = 'update' | 'downloads' | 'library' | 'updates' | 'fullscreen' | 'progress' | 'navigate' | 'sync'

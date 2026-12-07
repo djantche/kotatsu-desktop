@@ -14,12 +14,15 @@ import { IMAGE_SCHEME, loadImage, registerImageProtocol, trimCache } from './ima
 import { cacheRoot, userDirs } from './paths'
 import { Sources } from './sources'
 import { Tracker } from './tracker'
+import { Updater } from './updates'
 import { resolveLocale, setLocale, t, tn } from '../shared/i18n.ts'
 
 const root = path.join(__dirname, '..')
 const devUrl = process.env.KOTATSU_DEV_URL
 
 if (process.env.KOTATSU_DATA_DIR) app.setPath('userData', process.env.KOTATSU_DATA_DIR)
+// Sous Flatpak, la fenêtre doit porter l'identifiant de l'application pour que le bureau lui associe son icône
+if (process.env.FLATPAK_ID) app.setDesktopName(`${process.env.FLATPAK_ID}.desktop`)
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
@@ -156,6 +159,7 @@ function main(): void {
 
   const applySettings = async (patch: Partial<Settings>): Promise<Settings> => {
     const next = db.updateSettings(patch)
+    if (patch.autoUpdate) void updater.check(false)
     applyLocale()
     applyWindowSettings()
     await applyProxy()
@@ -163,6 +167,7 @@ function main(): void {
     return next
   }
 
+  const updater = new Updater(() => settings().autoUpdate, (state) => emit('update', state))
   const sources = new Sources(db, () => engine, settings)
 
   const downloads = new Downloads({
@@ -207,6 +212,7 @@ function main(): void {
     window: () => window,
     settings,
     applySettings,
+    updater,
     allowedPath,
     userAgent,
     cacheDir,
@@ -261,7 +267,7 @@ function main(): void {
     window.on('leave-full-screen', () => emit('fullscreen', false))
     let confirmed = false
     window.on('close', (event) => {
-      if (settings().confirmExit && !confirmed) {
+      if (settings().confirmExit && !confirmed && !updater.installing) {
         const choice = dialog.showMessageBoxSync(window!, {
           type: 'question',
           message: t('Quit Kotatsu?'),
@@ -279,6 +285,7 @@ function main(): void {
 
   Menu.setApplicationMenu(null)
   createWindow()
+  updater.schedule()
 
   app.on('second-instance', () => {
     if (window?.isMinimized()) window.restore()
