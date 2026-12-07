@@ -212,6 +212,143 @@ export function Select<T extends string | number | null>({ value, options, onCha
   )
 }
 
+// ---- Liste avec recherche ----
+
+/** Sans accents ni majuscules : « francais » trouve « Français » */
+const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
+/**
+ * Une liste où l'on tape pour chercher : le champ montre le choix en cours, la saisie filtre les options par leur
+ * libellé, leur indication ou leur valeur.
+ */
+export function Combobox<T extends string>({ value, options, onChange, label, className = '', placeholder, empty, free }: {
+  value: T
+  options: Option<T>[]
+  onChange: (value: T) => void
+  label?: string
+  className?: string
+  placeholder?: string
+  /** Texte quand rien ne correspond */
+  empty?: string
+  /** Entrée accepte aussi un texte hors de la liste */
+  free?: boolean
+}) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [active, setActive] = useState(0)
+  const anchor = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLInputElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const selected = options.find((o) => o.value === value)
+  const id = useRef(`combo-${Math.random().toString(36).slice(2)}`).current
+
+  const wanted = fold(query.trim())
+  const shown = wanted ? options.filter((o) => [o.label, o.hint ?? '', String(o.value)].some((text) => fold(text).includes(wanted))) : options
+
+  const close = useCallback(() => {
+    setOpen(false)
+    setQuery('')
+  }, [])
+  const show = () => {
+    if (open) return
+    setActive(Math.max(0, options.findIndex((o) => o.value === value)))
+    setOpen(true)
+  }
+  const choose = (option: Option<T>) => {
+    onChange(option.value)
+    close()
+    input.current?.blur()
+  }
+
+  useEffect(() => {
+    if (open) list.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: 'nearest' })
+  }, [active, open, query])
+
+  const onKey = (e: React.KeyboardEvent) => {
+    const last = shown.length - 1
+    if (e.key === 'ArrowDown') open ? setActive(Math.min(last, active + 1)) : show()
+    else if (e.key === 'ArrowUp') setActive(Math.max(0, active - 1))
+    else if (e.key === 'Enter') {
+      if (shown[active]) choose(shown[active])
+      else if (free && query.trim()) choose({ value: query.trim() as T, label: query.trim() })
+    }
+    else if (e.key === 'Escape') {
+      if (!open) return
+      close()
+    } else return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  return (
+    <>
+      <div
+        ref={anchor}
+        onClick={() => {
+          input.current?.focus()
+          show()
+        }}
+        className={`group inline-flex h-10 cursor-text items-center gap-2 rounded-xl border bg-surface px-3.5 font-semibold transition hover:border-softer hover:bg-soft ${
+          open ? 'border-accent/60' : 'border-line'
+        } ${className}`}
+      >
+        <Icon name="search" size={15} className={`shrink-0 transition ${open ? 'text-accent opacity-100' : 'opacity-40'}`} />
+        <input
+          ref={input}
+          role="combobox"
+          aria-label={label}
+          aria-expanded={open}
+          aria-controls={id}
+          aria-autocomplete="list"
+          aria-activedescendant={open && shown[active] ? `${id}-${active}` : undefined}
+          autoComplete="off"
+          spellCheck={false}
+          // Fermée, la liste montre le choix ; ouverte, ce que l'on tape (le choix reste en indication)
+          value={open ? query : (selected?.label ?? '')}
+          placeholder={open ? (selected?.label ?? placeholder) : placeholder}
+          onFocus={show}
+          onChange={(e) => {
+            setQuery(e.target.value)
+            setActive(0)
+            if (!open) setOpen(true)
+          }}
+          onKeyDown={onKey}
+          className="min-w-0 flex-1 bg-transparent outline-none placeholder:font-medium placeholder:text-muted"
+        />
+        <Icon name="down" size={15} className={`shrink-0 opacity-60 transition ${open ? 'rotate-180' : ''}`} />
+      </div>
+      <Popover anchor={anchor} open={open} onClose={close} align="end">
+        <div ref={list} id={id} role="listbox" aria-label={label}>
+          {shown.map((option, i) => {
+            const isSelected = option.value === value
+            return (
+              <div
+                key={String(option.value)}
+                id={`${id}-${i}`}
+                role="option"
+                data-index={i}
+                aria-selected={isSelected}
+                // Le champ garde le focus : la saisie continue pendant qu'on survole
+                onPointerDown={(e) => e.preventDefault()}
+                onPointerEnter={() => setActive(i)}
+                onClick={() => choose(option)}
+                className={`flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 ${i === active ? 'bg-soft' : ''}`}
+              >
+                <span className="min-w-0 flex-1">
+                  <span className={`block truncate font-semibold ${isSelected ? 'text-accent' : ''}`}>{option.label}</span>
+                  {option.hint && <span className="block truncate text-xs text-muted">{option.hint}</span>}
+                </span>
+                <Icon name="check" size={15} className={isSelected ? 'text-accent' : 'invisible'} />
+              </div>
+            )
+          })}
+          {!shown.length && <p className="px-3 py-6 text-center text-sm text-muted">{empty ?? '—'}</p>}
+        </div>
+      </Popover>
+    </>
+  )
+}
+
 // ---- Case à cocher ----
 
 export function Checkbox({ checked, onChange, label, children, className = '', disabled }: {

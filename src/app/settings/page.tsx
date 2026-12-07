@@ -2,16 +2,17 @@
 
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useState, type ReactNode } from 'react'
-import type { ClearTarget, Settings, UpdateState } from '../../../shared/types'
+import type { ClearTarget, Settings, TranslatorState, UpdateState } from '../../../shared/types'
 import { MODES, SCALES, ShortcutsHelp, TapGrid } from '@/components/reader/panels'
 import { VIEWS } from '@/components/manga'
 import { AccountCard } from '@/components/tracking'
+import { KeyForm, languageLabel, languageOptions, ModelPicker, ProviderPicker, PROVIDERS, providerName, QuotaView } from '@/components/translator'
 import { useAction, useSettings, useToast } from '@/components/shell'
 import { Icon, type IconName } from '@/components/icons'
-import { Button, Input, Page, Select, Spinner, Toggle, useConfirm } from '@/components/ui'
+import { Button, Combobox, Input, Page, Select, Spinner, Toggle, useConfirm } from '@/components/ui'
 import { call, useEvent, useQuery } from '@/lib/api'
 import { formatBytes, formatDate } from '@/lib/format'
-import { t, tx } from '../../../shared/i18n'
+import { getLocale, t, tn, tx } from '../../../shared/i18n'
 
 type KeysOf<T> = { [K in keyof Settings]: Settings[K] extends T ? K : never }[keyof Settings]
 
@@ -459,6 +460,8 @@ function About() {
   const info = useQuery(() => call('app.info'), [])
   if (!info.data) return <Spinner />
   return (
+    <>
+    <SupportCard />
     <Card title={t('About')}>
       <Row label="Kotatsu Desktop" hint={`${t('Version')} ${info.data.version} · ${t('Sources')} ${info.data.parsersRevision || t('not started')}`}>
         <span />
@@ -483,6 +486,125 @@ function About() {
         </Button>
       </Row>
     </Card>
+    </>
+  )
+}
+
+export const SUPPORT_URL = 'https://buymeacoffee.com/djantchengamo'
+
+/** Le soutien au projet, mis en avant : une carte à part, aux couleurs de Buy Me a Coffee */
+function SupportCard() {
+  const run = useAction()
+  return (
+    <section className="mb-8 flex flex-wrap items-center gap-x-5 gap-y-4 overflow-hidden rounded-3xl bg-gradient-to-br from-amber-300/25 via-amber-200/15 to-transparent p-5 ring-1 ring-amber-400/40">
+      <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[#ffdd00] text-black shadow-sm">
+        <Icon name="coffee" size={24} />
+      </div>
+      <div className="min-w-0 flex-1 basis-60">
+        <p className="font-bold">{t('Enjoying Kotatsu Desktop?')}</p>
+        <p className="text-sm text-muted">{t('Kotatsu Desktop is free and made on free time. A coffee helps it keep going.')}</p>
+      </div>
+      <button
+        type="button"
+        onClick={() => run(() => call('app.openExternal', SUPPORT_URL))}
+        className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#ffdd00] px-4 font-bold text-black shadow-sm transition hover:brightness-95 active:scale-[0.98]"
+      >
+        <Icon name="coffee" size={17} />
+        Buy me a coffee
+      </button>
+    </section>
+  )
+}
+
+function Translation() {
+  const run = useAction()
+  const { settings, update } = useSettings()
+  const confirm = useConfirm()
+  const [state, setState] = useState<TranslatorState | null>(null)
+  const reload = () => call('translate.state').then(setState, () => {})
+  useEffect(() => {
+    void reload()
+    // La consommation de la minute bouge pendant qu'on lit ailleurs
+    const timer = setInterval(reload, 15_000)
+    return () => clearInterval(timer)
+  }, [])
+  if (!state) return <Spinner />
+  const ui = getLocale()
+  const languages = languageOptions()
+  const provider = settings.translateProvider
+  return (
+    <>
+      <p className="mb-5 px-1 text-muted">
+        {t('Read a manga that has no translation in your language: an AI reads each page and translates its bubbles using the series, a glossary of its names and the previous pages. Turn it on from the reader, with the button in the top bar or the Y key.')}
+      </p>
+      <Card title={t('Service')}>
+        <div className="flex flex-col gap-4 px-5 py-4">
+          <ProviderPicker value={provider} onChange={(translateProvider) => update({ translateProvider })} />
+          <p className="text-xs text-muted">
+            {PROVIDERS[provider].free
+              ? t('Gemini has a free tier: enough for a few chapters a day, then pages wait until the next day.')
+              : provider === 'custom'
+                ? t('The price depends on the service; Ollama runs on this PC for free, with a model that reads images.')
+                : t('{service} is paid per page, at a price that depends on the model. Each page is only paid once: it is kept on this PC.', { service: providerName(provider) })}
+          </p>
+          <KeyForm provider={provider} state={state} onChange={setState} />
+        </div>
+      </Card>
+      {state.configured && (
+        <Card title={t('Usage today')}>
+          <div className="px-5 py-4">
+            <QuotaView quota={state.quota} />
+          </div>
+        </Card>
+      )}
+      <Card title={t('Translation')}>
+        <Row label={t('Translate into')} hint={t('Search by name, in your language or in its own.')}>
+          <Combobox
+            className="w-80"
+            label={t('Translate into')}
+            value={settings.translateLanguage}
+            onChange={(translateLanguage) => update({ translateLanguage })}
+            empty={t('No language found')}
+            options={[{ value: '', label: t('Language of the app ({language})', { language: languageLabel(ui) }) }, ...languages]}
+          />
+        </Row>
+        <Row
+          label={t('Model')}
+          hint={
+            provider === 'gemini'
+              ? t('Flash-Lite answers in about ten seconds a page; Flash places the text more precisely but is slower.')
+              : provider === 'anthropic'
+                ? t('Haiku is fast and the cheapest; Sonnet translates with more nuance and costs more.')
+                : t('Choose a model that reads images. The list comes from the service.')
+          }
+        >
+          <ModelPicker provider={provider} ready={state.configured} />
+        </Row>
+        <Choice name="translateAhead" label={t('Pages translated in advance')} options={[[0, t('None|f')], [1, '1'], [2, '2'], [4, '4']]} />
+      </Card>
+      <Card title={t('Saved translations')}>
+        <Row
+          label={tn(state.saved.pages, '{n} page translated', '{n} pages translated')}
+          hint={`${tn(state.saved.manga, 'In {n} manga', 'In {n} manga|plural')} · ${formatBytes(state.saved.bytes)} · ${t('Kept on this PC: they show up again without a connection and use no quota.')}`}
+        >
+          <Button
+            small
+            variant="ghost"
+            icon="trash"
+            disabled={!state.saved.pages}
+            onClick={async () => {
+              if (!(await confirm({ title: t('Delete every saved translation?'), message: t('The pages will be translated again, and use your quota, the next time you read them. Glossaries are kept.'), confirm: t('Delete'), danger: true }))) return
+              run(async () => {
+                await call('translate.forget', null)
+                await reload()
+              }, t('Translations deleted'))
+            }}
+          >
+            {t('Delete all')}
+          </Button>
+        </Row>
+      </Card>
+    </>
   )
 }
 
@@ -506,6 +628,7 @@ const SECTIONS = {
   appearance: ['Appearance', 'palette', Appearance],
   reader: ['Reader', 'book', ReaderSection],
   tracking: ['Tracking', 'sync', Tracking],
+  translation: ['Translation', 'translate', Translation],
   sources: ['Sources', 'compass', SourcesSection],
   discovery: ['Updates', 'bell', Discovery],
   downloads: ['Storage', 'folder', Downloads],
@@ -547,6 +670,14 @@ export default function SettingsPage() {
               {tx(SECTIONS[key][0])}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => void call('app.openExternal', SUPPORT_URL).catch(() => {})}
+            className="mt-3 flex h-10 items-center gap-3 rounded-xl border border-amber-400/40 bg-amber-300/15 px-3 text-left font-semibold text-amber-700 transition hover:bg-amber-300/30 dark:text-amber-300"
+          >
+            <Icon name="coffee" size={17} />
+            {t('Support the project')}
+          </button>
         </nav>
         <div key={section} className="animate-rise min-w-0 flex-1">
           <Section />

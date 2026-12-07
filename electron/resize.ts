@@ -14,11 +14,12 @@ let running = 0
 const waiting: (() => void)[] = []
 
 // Exécuté dans la fenêtre cachée : décode, réduit avec le meilleur filtre, rend un JPEG en base64 (null si déjà petite)
-const SCRIPT = String.raw`(async (data, width) => {
+const SCRIPT = String.raw`(async (data, width, always) => {
   const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
   const bitmap = await createImageBitmap(new Blob([bytes]))
   try {
-    if (bitmap.width <= width) return null
+    if (bitmap.width <= width && !always) return null
+    width = Math.min(width, bitmap.width)
     const height = Math.max(1, Math.round((bitmap.height * width) / bitmap.width))
     const canvas = new OffscreenCanvas(width, height)
     const context = canvas.getContext('2d')
@@ -77,13 +78,16 @@ function release(): void {
   }
 }
 
-/** L'image réduite à [width] pixels de large, en JPEG ; null si elle est déjà assez petite ou illisible. */
-export async function resizeWithChromium(data: Buffer, width: number): Promise<Buffer | null> {
+/**
+ * L'image réduite à [width] pixels de large, en JPEG ; null si elle est déjà assez petite ou illisible.
+ * [always] : convertie en JPEG même si elle est déjà petite.
+ */
+export async function resizeWithChromium(data: Buffer, width: number, always = false): Promise<Buffer | null> {
   await slot()
   clearTimeout(idle)
   try {
     await open()
-    const result: string | null = await window!.webContents.executeJavaScript(`${SCRIPT}(${JSON.stringify(data.toString('base64'))}, ${width})`)
+    const result: string | null = await window!.webContents.executeJavaScript(`${SCRIPT}(${JSON.stringify(data.toString('base64'))}, ${width}, ${always})`)
     return result ? Buffer.from(result, 'base64') : null
   } catch {
     return null

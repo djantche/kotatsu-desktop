@@ -175,7 +175,7 @@ export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={`${inputClass} ${props.className ?? ''}`} />
 }
 
-export { Checkbox, Disclosure, Kbd, Popover, Segmented, Select, Slider, useConfirm, type Option } from './controls'
+export { Checkbox, Combobox, Disclosure, Kbd, Popover, Segmented, Select, Slider, useConfirm, type Option } from './controls'
 
 export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (value: boolean) => void; label: string }) {
   return (
@@ -238,7 +238,7 @@ export interface MenuItem {
   onSelect: () => void
 }
 
-export function MenuList({ items, onDone }: { items: MenuItem[]; onDone: () => void }) {
+export function MenuList({ items, onDone, dark }: { items: MenuItem[]; onDone: () => void; dark?: boolean }) {
   return items.map((item) => (
     <button
       key={item.label}
@@ -248,8 +248,8 @@ export function MenuList({ items, onDone }: { items: MenuItem[]; onDone: () => v
         onDone()
         item.onSelect()
       }}
-      className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left font-medium hover:bg-softer ${
-        item.danger ? 'text-red-600 dark:text-red-400' : ''
+      className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left font-medium ${dark ? 'hover:bg-white/10' : 'hover:bg-softer'} ${
+        item.danger ? (dark ? 'text-red-400' : 'text-red-600 dark:text-red-400') : ''
       }`}
     >
       {item.icon && <Icon name={item.icon} size={16} />}
@@ -258,7 +258,8 @@ export function MenuList({ items, onDone }: { items: MenuItem[]; onDone: () => v
   ))
 }
 
-export function Menu({ items, icon = 'more', label = t('More actions') }: { items: MenuItem[]; icon?: IconName; label?: string }) {
+/** [dark] : pour les barres sombres du lecteur, quel que soit le thème */
+export function Menu({ items, icon = 'more', label = t('More actions'), dark }: { items: MenuItem[]; icon?: IconName; label?: string; dark?: boolean }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -269,10 +270,22 @@ export function Menu({ items, icon = 'more', label = t('More actions') }: { item
   }, [open])
   return (
     <div ref={ref} className="relative">
-      <IconButton icon={icon} label={label} active={open} onClick={() => setOpen(!open)} />
+      <IconButton
+        icon={icon}
+        label={label}
+        active={open && !dark}
+        className={dark ? `text-white/75 hover:!bg-white/10 hover:!text-white ${open ? '!bg-white/15 !text-white' : ''}` : ''}
+        onClick={() => setOpen(!open)}
+      />
       {open && (
-        <div role="menu" className="animate-rise absolute right-0 z-40 mt-1 w-60 rounded-2xl border border-line bg-raised p-1.5 shadow-float">
-          <MenuList items={items} onDone={() => setOpen(false)} />
+        // Le menu fixe sa propre police et sa couleur : posé dans une barre, il n'hérite pas des siennes
+        <div
+          role="menu"
+          className={`animate-rise absolute right-0 z-40 mt-1 w-60 rounded-2xl p-1.5 text-left text-sm font-normal shadow-float ${
+            dark ? 'border border-white/10 bg-neutral-900/95 text-white backdrop-blur-xl' : 'border border-line bg-raised text-ink'
+          }`}
+        >
+          <MenuList items={items} dark={dark} onDone={() => setOpen(false)} />
         </div>
       )}
     </div>

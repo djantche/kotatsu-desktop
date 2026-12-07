@@ -27,6 +27,7 @@ import { trashTargets } from './removal'
 import { reachable, signature, topEntries } from './sync'
 import type { Sources } from './sources'
 import type { Tracker } from './tracker'
+import { Translator } from './translate'
 import type { Updater } from './updates'
 import { getLocale, t } from '../shared/i18n.ts'
 
@@ -70,6 +71,7 @@ export function createHandlers(ctx: Context): Handlers {
   const { db, sources, downloads, tracker, accounts } = ctx
   const engine = () => ctx.engine()
   let blocker: number | null = null
+  const translator = new Translator(db, engine, ctx.allowedPath, ctx.settings)
 
   const withSrc = (b: ReturnType<Database['bookmarks']>[number], manga: Manga) => ({
     ...b,
@@ -488,6 +490,14 @@ export function createHandlers(ctx: Context): Handlers {
       await writeFile(target, data)
       return target
     },
+    'translate.state': () => translator.state(),
+    'translate.setKey': (provider, key) => translator.setKey(provider, key),
+    'translate.models': (provider) => translator.models(provider),
+    'translate.page': (page, fresh) => translator.page(page, fresh),
+    'translate.cached': (mangaId, chapterId) => translator.cached(mangaId, chapterId),
+    'translate.glossary': (mangaId) => translator.glossary(mangaId),
+    'translate.setGlossary': (mangaId, entries) => translator.setGlossary(mangaId, entries),
+    'translate.forget': (mangaId) => translator.forget(mangaId),
     'tracking.accounts': () => accounts.list(),
     'tracking.login': (service, clientId) => accounts.login(service, clientId),
     'tracking.logout': (service) => accounts.logout(service),

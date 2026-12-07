@@ -7,9 +7,12 @@ import type { AppError, ColorFilter, Details, ReaderMode, ReaderPage, TapAction 
 import { Icon } from '@/components/icons'
 import { Loupe, type Lens } from '@/components/reader/loupe'
 import { PageImage, preload, releaseCropped } from '@/components/reader/page-image'
+import { TranslationLayer } from '@/components/reader/translation'
+import { usePageTranslations } from '@/components/reader/use-translation'
+import { GlossaryDialog, KeyDialog, languageLabel } from '@/components/translator'
 import { ChapterList, Drawer, GoToPage, MODES, ReaderOptions, SCALES, ShortcutsHelp, Thumb, Thumbnails } from '@/components/reader/panels'
 import { useAction, useSettings, useToast } from '@/components/shell'
-import { Button, ErrorView, IconButton, Select, Slider, Spinner } from '@/components/ui'
+import { Button, ErrorView, IconButton, Menu, Select, Slider, Spinner } from '@/components/ui'
 import { call, toAppError, useEvent, useQuery } from '@/lib/api'
 import { chapterTitle, localize } from '@/lib/format'
 import { isWide, measure } from '@/lib/page-shape'
@@ -123,6 +126,30 @@ function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, 
   // Tant que la forme des pages voisines est inconnue, rien ne dit lesquelles vont ensemble
   const settled = !smart || !pages || pages.slice(Math.max(0, page - 1), page + 2).every((p) => isWide(p.src) !== undefined)
   const lastVisible = webtoon || !settled ? page : (spread.at(-1) ?? page)
+
+  // ---- Traduction ----
+  const [translating, setTranslating] = useState(!!details.prefs.translate)
+  const [showOriginal, setShowOriginal] = useState(false)
+  const [translateDialog, setTranslateDialog] = useState<'key' | 'glossary' | null>(null)
+  const shown = webtoon ? [page] : settled ? spread : [page]
+  const wanted = pages
+    ? [...shown, ...Array.from({ length: settings.translateAhead }, (_, i) => lastVisible + 1 + i)].filter((i) => i < pages.length)
+    : []
+  const translated = usePageTranslations({ mangaId: id, chapterId, pages, enabled: translating, wanted })
+  const setTranslation = async (on: boolean) => {
+    if (on && !(await call('translate.state')).configured) return setTranslateDialog('key')
+    setTranslating(on)
+    setShowOriginal(false)
+    run(() => call('manga.setPrefs', id, { translate: on }))
+  }
+  const translationLayer = (index: number) =>
+    translating && translated.translations[index]
+      ? (image: HTMLImageElement, src: string) => (
+          <TranslationLayer image={image} src={src} translation={translated.translations[index]} original={showOriginal} />
+        )
+      : undefined
+  const translateError = shown.map((i) => translated.errors[i]).find(Boolean)
+  const translateBusy = translated.busy !== null && shown.includes(translated.busy)
   const [, setMeasured] = useState(0)
 
   useEffect(() => {
@@ -574,6 +601,8 @@ function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, 
       '?': () => toggleOverlay('help'),
       F1: () => toggleOverlay('help'),
       b: toggleBookmark,
+      y: () => void setTranslation(!translating),
+      u: () => translating && setShowOriginal((v) => !v),
       s: () => setAutoScroll((v) => !v),
       i: () => update({ infoBar: !settings.infoBar }),
       '+': () => setZoom((z) => Math.min(4, z * 1.2)),
@@ -606,7 +635,7 @@ function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, 
   // Pivotée d'un quart de tour, la page occupe un cadre aux dimensions échangées
   const turned: React.CSSProperties = sideways
     ? { position: 'absolute', left: '50%', top: '50%', width: frame.height, height: frame.width, translate: '-50% -50%', rotate: `${rotation}deg` }
-    : { height: '100%', rotate: rotation ? `${rotation}deg` : undefined }
+    : { height: '100%', position: 'relative', rotate: rotation ? `${rotation}deg` : undefined }
   const sized: React.CSSProperties =
     scale === 'fit-width'
       ? { width: `${zoom * 100}%`, minHeight: '100%' }
@@ -659,9 +688,10 @@ function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, 
                 {seen.has(i) ? (
                   <PageImage
                     src={p.src}
-                    cropping={settings.cropPages}
+                    cropping={settings.cropPages && !translating}
                     className="block h-auto w-full"
                     placeholder="min-h-[80vh] w-full"
+                    overlay={translationLayer(i)}
                     onLoad={() => {
                       // Les pages au-dessus grandissent en arrivant : on reste sur la page voulue
                       if (restoring.current && i <= page) images.current[page]?.scrollIntoView()
@@ -686,7 +716,7 @@ function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, 
           <div style={turned}>
             <div
               key={settings.pageAnimation ? `${chapterId}-${spread[0]}` : 'static'}
-              className={`mx-auto flex items-center justify-center ${reversed ? 'flex-row-reverse' : ''}`}
+              className={`relative mx-auto flex items-center justify-center ${reversed ? 'flex-row-reverse' : ''}`}
               style={{
                 ...(sideways ? { width: '100%', height: '100%' } : sized),
                 animation: settings.pageAnimation ? `${effectiveMode === 'vertical' ? 'slide-y' : 'slide-x'} 0.2s ease-out` : undefined,
@@ -702,16 +732,17 @@ function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, 
                   <PageImage
                     key={`${chapterId}-${i}`}
                     src={pages[i].src}
-                    cropping={settings.cropPages}
+                    cropping={settings.cropPages && !translating}
                     className={halves ? 'h-full max-w-full min-w-0 object-contain' : sideways ? 'h-full w-full min-w-0 object-contain' : imageClass}
                     placeholder={pair && !halves ? 'h-full min-h-[60vh] w-1/2 shrink-0' : 'h-full min-h-[60vh] w-full'}
+                    overlay={translationLayer(i)}
                   />
                 )
                 if (!halves) return page
                 // Les deux pages se rejoignent à la reliure
                 const left = (position === 0) !== reversed
                 return (
-                  <div key={`${chapterId}-${i}`} className={`flex h-full min-w-0 flex-1 basis-0 items-center ${left ? 'justify-end' : 'justify-start'}`}>
+                  <div key={`${chapterId}-${i}`} className={`relative flex h-full min-w-0 flex-1 basis-0 items-center ${left ? 'justify-end' : 'justify-start'}`}>
                     {page}
                   </div>
                 )
@@ -726,6 +757,63 @@ function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, 
       )}
 
       {flash && <div className="pointer-events-none absolute inset-0 z-20" style={{ background: settings.einkFlashColor }} />}
+
+      {translating && pages && pages.length > 0 && (controls || translateBusy || translateError) && (
+        <div className={`animate-fade pointer-events-none absolute left-1/2 z-20 flex -translate-x-1/2 justify-center ${controls || settings.pinReaderBar ? 'top-[84px]' : 'top-3'}`}>
+          <div className={`${glass} flex max-w-[min(92vw,640px)] items-center gap-1 py-1 pr-1 pl-3 text-xs font-bold`}>
+            {translateBusy ? (
+              <span className="flex items-center gap-2 py-1.5">
+                <span className="size-3.5 animate-spin rounded-full border-2 border-white/20 border-t-white" />
+                {t('Translating the page…')}
+              </span>
+            ) : translateError ? (
+              <span className="flex min-w-0 items-center gap-2 py-1.5 text-amber-300">
+                <Icon name="warning" size={14} className="shrink-0" />
+                <span className="min-w-0 truncate" title={translateError}>
+                  {translateError}
+                </span>
+              </span>
+            ) : (
+              <span className="flex items-center gap-2 py-1.5">
+                <Icon name="translate" size={14} />
+                {showOriginal ? t('Original') : languageLabel(translated.translations[page]?.language ?? (settings.translateLanguage || getLocale()))}
+              </span>
+            )}
+            {translateError && (
+              <button type="button" className="rounded-lg px-2 py-1.5 hover:bg-white/10" onClick={translated.retry}>
+                {t('Try again')}
+              </button>
+            )}
+            {controls && !translateError && (
+              <button type="button" className={`rounded-lg px-2 py-1.5 hover:bg-white/10 ${showOriginal ? 'bg-white/15' : ''}`} onClick={() => setShowOriginal((v) => !v)}>
+                {t('Original (U)')}
+              </button>
+            )}
+            {controls && (
+              <Menu
+                dark
+                icon="more"
+                label={t('Translation')}
+                items={[
+                  { label: t('Translate this page again'), icon: 'refresh', onSelect: () => shown.forEach((i) => translated.again(i)) },
+                  { label: t('Glossary…'), icon: 'book', onSelect: () => setTranslateDialog('glossary') },
+                  { label: t('Stop translating'), icon: 'close', onSelect: () => void setTranslation(false) },
+                ]}
+              />
+            )}
+          </div>
+        </div>
+      )}
+      {translateDialog === 'key' && (
+        <KeyDialog
+          onClose={() => setTranslateDialog(null)}
+          onReady={() => {
+            setTranslateDialog(null)
+            void setTranslation(true)
+          }}
+        />
+      )}
+      {translateDialog === 'glossary' && <GlossaryDialog mangaId={id} onClose={() => setTranslateDialog(null)} />}
 
       {announce && (
         <div className="animate-fade pointer-events-none absolute top-20 left-1/2 -translate-x-1/2 rounded-full bg-black/70 px-4 py-2 text-sm font-bold text-white backdrop-blur">
@@ -775,6 +863,12 @@ function Reader({ manga: id, chapter: firstChapter, page: firstPage, incognito, 
               <IconButton icon="list" label={t('Chapters (C)')} className={`${bar} ${panel === 'chapters' ? barActive : ''}`} onClick={() => togglePanel('chapters')} />
               <IconButton icon="grid" label={t('Thumbnails (T)')} className={`${bar} hidden sm:inline-flex`} onClick={() => toggleOverlay('thumbs')} />
               <IconButton icon="bookmark" label={t('Bookmark (B)')} filled={bookmarked} className={`${bar} ${bookmarked ? barActive : ''}`} onClick={toggleBookmark} />
+              <IconButton
+                icon="translate"
+                label={translating ? t('Stop translating (Y)') : t('Translate the pages (Y)')}
+                className={`${bar} ${translating ? barActive : ''}`}
+                onClick={() => void setTranslation(!translating)}
+              />
               <IconButton icon="loupe" label={t('Magnifier (L)')} className={`${bar} hidden sm:inline-flex ${loupe ? barActive : ''}`} onClick={toggleLoupe} />
               <IconButton icon={autoScroll ? 'pause' : 'play'} label={t('Auto-scroll (S)')} className={`${bar} hidden sm:inline-flex ${autoScroll ? barActive : ''}`} onClick={() => setAutoScroll(!autoScroll)} />
               <IconButton icon="image" label={t('Save the page (Ctrl+S)')} className={`${bar} hidden lg:inline-flex`} onClick={savePage} />

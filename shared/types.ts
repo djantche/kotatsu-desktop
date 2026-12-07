@@ -163,6 +163,8 @@ export interface MangaPrefs {
   readerMode?: ReaderMode
   branch?: string | null
   colorFilter?: ColorFilter | null
+  /** Pages traduites à la lecture */
+  translate?: boolean
 }
 
 export interface Details {
@@ -382,6 +384,16 @@ export interface Settings {
   einkFlashEvery: number
   einkFlashColor: 'white' | 'black'
 
+  /** Langue des traductions de pages (code BCP 47) ; vide : celle de l'interface */
+  translateLanguage: string
+  translateProvider: TranslateProvider
+  /** Modèle choisi pour chaque service */
+  translateModels: Partial<Record<TranslateProvider, string>>
+  /** Adresse d'un service compatible OpenAI (OpenRouter, Mistral, Ollama…), jusqu'à /v1 */
+  translateBaseUrl: string
+  /** Pages traduites à l'avance pendant la lecture */
+  translateAhead: number
+
   downloadDir: string
   downloadFormat: 'cbz' | 'folder'
   deleteReadDownloads: boolean
@@ -471,6 +483,12 @@ export const DEFAULT_SETTINGS: Settings = {
   einkFlashEvery: 1,
   einkFlashColor: 'black',
 
+  translateLanguage: '',
+  translateProvider: 'gemini',
+  translateModels: { gemini: 'gemini-3.5-flash-lite', anthropic: 'claude-haiku-5-5' },
+  translateBaseUrl: '',
+  translateAhead: 2,
+
   downloadDir: '',
   downloadFormat: 'cbz',
   deleteReadDownloads: false,
@@ -504,6 +522,95 @@ export const DEFAULT_SETTINGS: Settings = {
 
   statsEnabled: true,
   contentProtection: false,
+}
+
+/** Une zone de texte d'une page, et sa traduction */
+export interface TranslatedBubble {
+  /** x, y, largeur, hauteur, en fractions de la page */
+  box: [number, number, number, number]
+  kind: 'speech' | 'thought' | 'narration' | 'sign' | 'sfx'
+  original: string
+  text: string
+}
+
+export interface PageTranslation {
+  /** Langue lue sur la page, code ISO 639-1 */
+  source: string
+  language: string
+  model: string
+  bubbles: TranslatedBubble[]
+}
+
+export interface GlossaryEntry {
+  term: string
+  translation: string
+}
+
+/** Les services qui lisent une page et la traduisent ; « custom » : tout service compatible avec l'API d'OpenAI */
+export type TranslateProvider = 'gemini' | 'anthropic' | 'openai' | 'custom'
+
+export interface ProviderKey {
+  /** Une clé est enregistrée, ou fournie par l'environnement en développement (pour « custom » : une adresse) */
+  configured: boolean
+  /** La clé vient de l'environnement de développement */
+  fromEnv: boolean
+  /** Fin de la clé enregistrée, pour la reconnaître */
+  hint: string | null
+}
+
+export interface TranslatorState {
+  provider: TranslateProvider
+  /** Le service choisi est prêt */
+  configured: boolean
+  keys: Record<TranslateProvider, ProviderKey>
+  quota: TranslatorQuota
+  /** Pages traduites gardées sur ce PC, lisibles sans connexion */
+  saved: { pages: number; manga: number; bytes: number }
+}
+
+/**
+ * Consommation du jour, comptée par l'application : Google ne la donne pas. Les plafonds ne sont connus qu'une fois
+ * annoncés par Google dans une réponse « limite atteinte ».
+ */
+export interface TranslatorQuota {
+  provider: TranslateProvider
+  model: string
+  requestsToday: number
+  failedToday: number
+  inputTokensToday: number
+  outputTokensToday: number
+  requestsLastMinute: number
+  /** Plafonds annoncés par Google dans une réponse « limite atteinte » */
+  perDay: number | null
+  perMinute: number | null
+  /** Remise à zéro du compte du jour (minuit heure du Pacifique pour Gemini, minuit local sinon) */
+  resetsAt: number
+  /** Limites et restant renvoyés par le service avec sa dernière réponse (Claude, OpenAI) */
+  live: LiveLimits | null
+}
+
+export interface LiveLimits {
+  requestsLimit: number | null
+  requestsRemaining: number | null
+  tokensLimit: number | null
+  tokensRemaining: number | null
+  /** Quand le restant des requêtes revient au maximum */
+  resetsAt: number | null
+  /** Date de la réponse d'où viennent ces chiffres */
+  at: number
+}
+
+export interface ModelOption {
+  id: string
+  label: string
+}
+
+export interface PageRequest {
+  mangaId: string
+  chapterId: string
+  /** Rang de la page dans le chapitre */
+  index: number
+  src: string
 }
 
 export interface AppError {
@@ -657,6 +764,19 @@ export interface Api {
 
   'reader.pages'(mangaId: string, chapterId: string): ReaderPage[]
   'reader.savePage'(src: string, name: string): string | null
+  'translate.state'(): TranslatorState
+  /** Vérifie la clé auprès du service avant de l'enregistrer ; null l'efface */
+  'translate.setKey'(provider: TranslateProvider, key: string | null): TranslatorState
+  /** Les modèles que le service propose à cette clé, les plus adaptés d'abord */
+  'translate.models'(provider: TranslateProvider): ModelOption[]
+  /** La page traduite, depuis le cache ou le service ; [fresh] ignore le cache */
+  'translate.page'(page: PageRequest, fresh?: boolean): PageTranslation
+  /** Les pages déjà traduites d'un chapitre, sans rien demander au service */
+  'translate.cached'(mangaId: string, chapterId: string): Record<number, PageTranslation>
+  'translate.glossary'(mangaId: string): GlossaryEntry[]
+  'translate.setGlossary'(mangaId: string, entries: GlossaryEntry[]): void
+  /** Oublie les traductions d'un manga, ou toutes */
+  'translate.forget'(mangaId: string | null): number
   'reader.progress'(progress: Omit<History, 'createdAt' | 'updatedAt'>, incognito: boolean, finished?: boolean): void
   'reader.time'(mangaId: string, ms: number, pages: number): void
 

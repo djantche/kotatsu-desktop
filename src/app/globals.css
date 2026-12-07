@@ -704,3 +704,34 @@ img {
 .page-header[data-stuck] .page-row {
   align-items: center;
 }
+
+/* Traduction des pages : du texte noir sur la couleur de la bulle, quel que soit le thème */
+.translation-text {
+  color: #111;
+  line-height: 1.12;
+  letter-spacing: -0.005em;
+  /* Un mot n'est jamais coupé : le texte rapetisse jusqu'à ce que le plus long tienne */
+  hyphens: manual;
+  overflow-wrap: normal;
+  text-wrap: balance;
+}
+.translation-box {
+  display: flex;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.94);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08), 0 2px 8px rgb(0 0 0 / 0.12);
+  padding: 0.35% 0.6%;
+}
+.translation-sfx {
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.72);
+  color: #fff;
+  font-size: clamp(9px, 1.3cqw, 14px);
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 1px 5px;
+}
+.translation-layer {
+  container-type: size;
+  user-select: text;
+}

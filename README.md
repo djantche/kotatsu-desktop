@@ -28,6 +28,7 @@ Kotatsu Desktop is the desktop version of **[Kotatsu-Redo](https://github.com/Ko
 - Read manga, manhwa and webtoons online from 900+ sources
 - Read your own CBZ, CBR and ZIP files and image folders
 - Download chapters to read offline
+- Translate the pages of a manga that has no translation in your language, with Gemini (free tier), Claude, OpenAI or a compatible service
 - A reader made for keyboard and mouse, with single page, double page, right-to-left and webtoon modes
 - Library with favourites, history and new chapter notifications
 - AniList and MyAnimeList tracking
@@ -71,4 +72,4 @@ Kotatsu Desktop is free and made on free time. If you enjoy it, you can [buy me 
 
 ---
 
-[Development](docs/DEVELOPMENT.md) · [Parity with the Android app](docs/PARITY.md)
+[Changelog](CHANGELOG.md) · [Development](docs/DEVELOPMENT.md) · [Parity with the Android app](docs/PARITY.md)

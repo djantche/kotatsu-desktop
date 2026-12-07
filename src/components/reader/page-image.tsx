@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Button } from '../ui'
 import { t } from '../../../shared/i18n'
 
@@ -61,15 +61,18 @@ export function preload(src: string, cropping: boolean): void {
   else if (!cropped.has(src)) void crop(src).then((url) => cropped.set(src, url), () => {})
 }
 
-export function PageImage({ src, cropping, className, style, placeholder, onLoad }: {
+export function PageImage({ src, cropping, className, style, placeholder, onLoad, overlay }: {
   src: string
   cropping: boolean
   className?: string
   style?: React.CSSProperties
   placeholder?: string
   onLoad?: (image: HTMLImageElement) => void
+  /** Posé sur l'image une fois chargée (la traduction), avec l'image affichée et son adresse */
+  overlay?: (image: HTMLImageElement, shown: string) => ReactNode
 }) {
   const [attempt, setAttempt] = useState(0)
+  const [element, setElement] = useState<HTMLImageElement | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [display, setDisplay] = useState<string | null>(null)
   const url = attempt ? `${src}${src.includes('?') ? '&' : '?'}retry=${attempt}` : src
@@ -129,11 +132,13 @@ export function PageImage({ src, cropping, className, style, placeholder, onLoad
           style={style}
           onLoad={(e) => {
             setState('ready')
+            setElement(e.currentTarget)
             onLoad?.(e.currentTarget)
           }}
           onError={() => setState('error')}
         />
       )}
+      {overlay && display && element && state === 'ready' && overlay(element, display)}
     </>
   )
 }
