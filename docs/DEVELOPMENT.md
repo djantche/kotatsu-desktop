@@ -27,7 +27,7 @@ The app updates itself from these releases (Settings → About, on by default): 
 
 ### Flathub
 
-`flatpak/` holds the Flathub manifest, the `.desktop` file and the AppStream metadata. The manifest repackages the `.tar.gz` of the release, which embeds the other two files and the icon (`extraFiles` in `electron-builder.yml`). The Flatpak updates through Flathub, so the built-in updater stays off there. The copy of the manifest that counts is the one in the `flathub/io.github.djantche.kotatsu-desktop` repository: once a release is published, Flathub's bot opens a pull request there with the new archive.
+`flatpak/` holds the `.desktop` file and the AppStream metadata. They are embedded with the icon in the `.tar.gz` of the release (`extraFiles` in `electron-builder.yml`), the archive that the Flatpak repackages. The Flatpak updates through Flathub, so the built-in updater stays off there.
 
 ## Layout
 
