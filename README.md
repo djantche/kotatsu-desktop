@@ -12,6 +12,7 @@
   <a href="https://github.com/Kotatsu-Redo/Kotatsu-Redo"><img src="https://img.shields.io/badge/inspired%20by-Kotatsu--Redo-6d5cf0?logo=github" alt="Inspired by Kotatsu-Redo"></a>
   <img src="https://img.shields.io/badge/Windows%20%7C%20Linux-manga%20reader-444" alt="Windows and Linux">
   <img src="https://img.shields.io/badge/license-GPL--3.0-444" alt="GPL-3.0 license">
+  <a href="https://buymeacoffee.com/djantchengamo"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-support-ffdd00?logo=buymeacoffee&logoColor=black" alt="Buy me a coffee"></a>
 </p>
 
 Kotatsu Desktop is the desktop version of **[Kotatsu-Redo](https://github.com/Kotatsu-Redo/Kotatsu-Redo)**, the Android app by [@Kotatsu-Redo](https://github.com/Kotatsu-Redo). Many thanks to the whole team.
@@ -52,6 +53,10 @@ Create a backup in Kotatsu on Android, copy the `.bk.zip` file to your computer 
 - This project is independent: it is not affiliated with or endorsed by the Kotatsu-Redo team or any of the sites reachable from the app.
 - The app is provided without any warranty.
 - The covers and pages in the screenshots belong to their authors and publishers.
+
+## Support the project
+
+Kotatsu Desktop is free and made on free time. If you enjoy it, you can [buy me a coffee](https://buymeacoffee.com/djantchengamo) ☕
 
 ## License
 
