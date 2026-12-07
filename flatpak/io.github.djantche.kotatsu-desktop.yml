@@ -37,7 +37,7 @@ modules:
         dest: app
         only-arches: [x86_64]
         url: https://github.com/djantche/kotatsu-desktop/releases/download/v0.2.0/Kotatsu-Desktop-0.2.0-x64.tar.gz
-        sha256: '0000000000000000000000000000000000000000000000000000000000000000'
+        sha256: 'e2a6c489369f7f624670394c62c6ffea56f13c2f277a4288a3f9bef0af86c9dd'
         x-checker-data:
           type: json
           url: https://api.github.com/repos/djantche/kotatsu-desktop/releases/latest
