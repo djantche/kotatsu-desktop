@@ -52,25 +52,75 @@ export function IconButton({ icon, label, active, filled, size = 18, className =
   )
 }
 
-export function Page({ title, subtitle, actions, onBack, children }: {
+/** Gap sous l'en-tête d'une page, en pixels */
+const HEADER_GAP = 32
+
+/**
+ * Une page : titre, actions et barre d'outils (filtres). L'en-tête est un seul bloc collé en haut : en défilant,
+ * il se resserre (titre plus petit, sous-titre replié, fond flouté) et une marge reprend la hauteur perdue,
+ * pour que le contenu ne bouge pas d'un pixel.
+ */
+export function Page({ title, subtitle, actions, toolbar, onBack, children }: {
   onBack?: () => void
   title: ReactNode
   subtitle?: ReactNode
   actions?: ReactNode
+  /** Filtres et tris de la page, sous le titre, gardés à l'écran en défilant */
+  toolbar?: ReactNode
   children: ReactNode
 }) {
+  const sentinel = useRef<HTMLDivElement>(null)
+  const header = useRef<HTMLElement>(null)
+  const [stuck, setStuck] = useState(false)
+  const stuckRef = useRef(false)
+  stuckRef.current = stuck
+
+  useEffect(() => {
+    const target = sentinel.current
+    if (!target) return
+    const observer = new IntersectionObserver(([entry]) => setStuck(!entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0)), {
+      root: document.getElementById('scroller'),
+    })
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [])
+
+  // Hauteur dépliée, mesurée tant que l'en-tête ne colle pas ; collé, la différence passe en marge
+  useEffect(() => {
+    const element = header.current
+    if (!element) return
+    let expanded = 0
+    const observer = new ResizeObserver(() => {
+      const height = element.offsetHeight
+      if (!stuckRef.current) expanded = height
+      element.style.marginBottom = `${HEADER_GAP + Math.max(0, expanded - height)}px`
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+
   return (
-    <div className="mx-auto w-full max-w-[1500px] px-6 pt-9 pb-16 lg:px-10">
-      <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        {/* Sous cette largeur de titre, les actions passent à la ligne au lieu de l'écraser */}
-        <div className="flex min-w-0 grow basis-72 items-start gap-3">
-          {onBack && <IconButton icon="back" label={t('Back')} onClick={onBack} className="bg-soft" />}
-          <div className="min-w-0">
-            <h1 className="truncate text-[28px] leading-tight font-extrabold tracking-tight">{title}</h1>
-            {subtitle && <p className="mt-1 text-muted">{subtitle}</p>}
+    <div className="mx-auto w-full max-w-[1500px] px-6 pb-16 lg:px-10">
+      <div ref={sentinel} className="h-px" />
+      <header ref={header} data-stuck={stuck || undefined} className="page-header sticky top-0 z-30 -mx-6 px-6 lg:-mx-10 lg:px-10" style={{ marginBottom: HEADER_GAP }}>
+        <div className="page-row flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+          {/* Sous cette largeur de titre, les actions passent à la ligne au lieu de l'écraser */}
+          <div className="flex min-w-0 grow basis-72 items-center gap-3">
+            {onBack && <IconButton icon="back" label={t('Back')} onClick={onBack} className="bg-soft" />}
+            <div className="min-w-0">
+              <h1 className="page-title truncate leading-tight font-extrabold tracking-tight">{title}</h1>
+              {subtitle && (
+                <div className="page-subtitle grid">
+                  <p className="min-h-0 overflow-hidden text-muted">
+                    <span className="block pt-1">{subtitle}</span>
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
+          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        {toolbar && <div className="page-toolbar">{toolbar}</div>}
       </header>
       <div className="animate-rise">{children}</div>
     </div>

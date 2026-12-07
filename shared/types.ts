@@ -1,6 +1,7 @@
 // Contrat entre le processus principal d'Electron et l'interface.
 // Les identifiants 64 bits des parsers sont des chaînes : un number JavaScript les arrondirait.
 
+import type { ChapterNames } from './chapters.ts'
 import type { Language, Locale } from './i18n.ts'
 
 export interface Tag {
@@ -175,6 +176,8 @@ export interface Details {
   readingMs: number
   /** Les données viennent du cache et gagneraient à être rafraîchies auprès de la source. */
   stale: boolean
+  /** L'utilisateur a corrigé la fiche ou choisi sa couverture */
+  edited: boolean
 }
 
 export interface ReaderPage {
@@ -184,6 +187,9 @@ export interface ReaderPage {
 }
 
 export type DownloadStatus = 'queued' | 'running' | 'paused' | 'done' | 'error'
+
+/** Ce que fait le téléchargement en cours : demander la liste des pages, les recevoir, ranger l'archive ou réessayer. */
+export type DownloadPhase = 'listing' | 'images' | 'packing' | 'retrying'
 
 export interface DownloadJob {
   id: number
@@ -197,6 +203,67 @@ export interface DownloadJob {
   current: number
   status: DownloadStatus
   error: string | null
+  /** Les chapitres du lot, dans l'ordre de téléchargement */
+  chapterIds: string[]
+  /** Le reste n'est renseigné que pour le lot en cours */
+  chapterId: string | null
+  chapterTitle: string | null
+  phase: DownloadPhase | null
+  pagesDone: number
+  pagesTotal: number
+  /** Octets reçus depuis le début du lot */
+  bytes: number
+  /** Octets par seconde, sur les dernières secondes */
+  speed: number
+  /** Secondes restantes estimées pour tout le lot, null tant que l'on n'en sait pas assez */
+  eta: number | null
+  /** Pourquoi on réessaie, pendant la phase « retrying » */
+  retry: string | null
+}
+
+/** Ce que les fichiers sur le disque disent d'un chapitre. */
+export interface ChapterInfo {
+  /** Première page, en URL kimg */
+  cover: string | null
+  pages: number
+  bytes: number
+}
+
+/** Première page d'un chapitre en ligne, et son nombre de pages. */
+export interface ChapterPreview {
+  src: string
+  pages: number
+}
+
+/** Ce que l'utilisateur a corrigé sur une fiche ; une actualisation de la source ne l'efface pas. */
+export interface MangaEdit {
+  description?: string | null
+  authors?: string[]
+  tags?: string[]
+  state?: string | null
+  altTitles?: string[]
+}
+
+export type MetadataField = 'cover' | 'description' | 'authors' | 'tags' | 'state' | 'altTitles'
+
+/** Une fiche trouvée ailleurs (AniList, ou la même série sur une source) dont on peut reprendre les informations. */
+export interface MetadataResult {
+  origin: 'anilist' | 'source'
+  /** Identifiant AniList, ou du manga sur la source */
+  id: string
+  title: string
+  altTitles: string[]
+  /** Couverture à afficher (URL kimg) */
+  cover: string | null
+  description: string | null
+  authors: string[]
+  tags: string[]
+  state: string | null
+  year: number | null
+  volumes: number
+  chapters: number
+  /** Nom de la source, pour une fiche de source */
+  source: string | null
 }
 
 export interface DownloadedManga {
@@ -262,6 +329,12 @@ export interface Settings {
   listMode: ListMode
   /** Chapitres d'une fiche : en liste, ou en grille avec leur première page */
   chapterView: 'list' | 'grid'
+  /** Noms des chapitres tels quels, ou simplifiés en « Tome 16 », « Chapitre 12 » */
+  chapterNames: ChapterNames
+  /** La simplification des noms a déjà été proposée */
+  chapterNamesAsked: boolean
+  /** En grille, la première page des chapitres en ligne est demandée à la source */
+  onlineChapterCovers: boolean
   /** La barre du haut du lecteur ne se masque jamais */
   pinReaderBar: boolean
   gridSize: number
@@ -353,6 +426,9 @@ export const DEFAULT_SETTINGS: Settings = {
   accent: '#6d5cf0',
   listMode: 'grid',
   chapterView: 'list',
+  chapterNames: 'original',
+  chapterNamesAsked: false,
+  onlineChapterCovers: true,
   pinReaderBar: false,
   gridSize: 160,
   showProgress: true,
@@ -570,8 +646,12 @@ export interface Api {
   'manga.get'(id: string): MangaItem | null
   'manga.details'(id: string, refresh?: boolean): Details
   'manga.related'(id: string): MangaItem[]
-  'manga.alternatives'(id: string, source: string): MangaItem[]
+  /** La même série sur une autre source ; [query] remplace le titre enregistré */
+  'manga.alternatives'(id: string, source: string, query?: string): MangaItem[]
   'manga.migrate'(fromId: string, toId: string): void
+  /** La même série sur une source, où chercher la suite d'un manga importé ; null s'il n'est lié à rien */
+  'manga.sequel'(mangaId: string): MangaItem | null
+  'manga.setSequel'(mangaId: string, sourceMangaId: string | null): void
   'manga.resolveLink'(url: string): MangaItem | null
   'manga.setPrefs'(id: string, prefs: MangaPrefs): void
 
@@ -611,8 +691,18 @@ export interface Api {
   'library.files'(mangaId: string, chapterIds: string[] | null): { paths: string[]; bytes: number }
   /** Titre montré dans l'application seulement ; null revient à l'original */
   'library.rename'(mangaId: string, title: string | null): void
-  /** Première page de chaque chapitre présent sur le disque */
-  'library.chapterCovers'(mangaId: string): Record<string, string>
+  /** Première page, pages et taille de chaque chapitre présent sur le disque */
+  'library.chapterInfo'(mangaId: string): Record<string, ChapterInfo>
+  /** Première page d'un chapitre en ligne ; null si la source n'en donne pas */
+  'chapter.preview'(mangaId: string, chapterId: string, refresh?: boolean): ChapterPreview | null
+  /** Corrige la fiche ; un champ à null revient à ce que dit la source */
+  'manga.edit'(mangaId: string, patch: { [K in keyof MangaEdit]: MangaEdit[K] | null }): void
+  /** Choisit une image du disque comme couverture */
+  'manga.pickCover'(mangaId: string): boolean
+  /** Oublie toutes les corrections et la couverture choisie */
+  'manga.resetInfo'(mangaId: string): void
+  'metadata.search'(query: string): MetadataResult[]
+  'metadata.apply'(mangaId: string, result: MetadataResult, fields: MetadataField[]): void
   'library.remove'(mangaId: string, chapterIds: string[] | null, deleteFiles: boolean): { failed: string[] }
 
   'tracking.accounts'(): TrackerAccount[]

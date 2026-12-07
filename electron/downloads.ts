@@ -4,7 +4,8 @@ import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { ZipFile } from 'yazl'
-import type { Chapter, DownloadJob, DownloadStatus, Manga, ReaderPage, Settings } from '../shared/types'
+import { chapterFacts, chapterName } from '../shared/chapters.ts'
+import type { Chapter, DownloadJob, DownloadPhase, DownloadStatus, Manga, ReaderPage, Settings } from '../shared/types'
 import type { Database } from './db'
 import type { ImageData } from './images'
 import { chapterLabel, safeName } from './names'
@@ -23,8 +24,43 @@ export interface DownloadDeps {
   settings: () => Settings
   pages: (manga: Manga, chapter: Chapter) => Promise<ReaderPage[]>
   image: (src: string) => Promise<ImageData>
+  /** Copie la couverture du site, pour que la fiche s'affiche hors ligne */
+  keepCover: (manga: Manga) => Promise<void>
   changed: () => void
 }
+
+/** Ce que l'on sait du lot en cours, pour dire où il en est. */
+interface Progress {
+  chapterId: string | null
+  chapterTitle: string | null
+  phase: DownloadPhase | null
+  pagesDone: number
+  pagesTotal: number
+  bytes: number
+  retry: string | null
+  /** Pages reçues et chapitres finis depuis le début du lot, pour estimer la suite */
+  pages: number
+  chapterPages: number[]
+  started: number
+  /** Octets reçus au fil du temps, sur une fenêtre glissante */
+  samples: { time: number; bytes: number }[]
+}
+
+const WINDOW_MS = 6000
+
+const fresh = (): Progress => ({
+  chapterId: null,
+  chapterTitle: null,
+  phase: null,
+  pagesDone: 0,
+  pagesTotal: 0,
+  bytes: 0,
+  retry: null,
+  pages: 0,
+  chapterPages: [],
+  started: Date.now(),
+  samples: [],
+})
 
 class Stopped extends Error {}
 
@@ -32,6 +68,8 @@ export class Downloads {
   private active: number | null = null
   private stopRequested = false
   private current = 0
+  private progress = fresh()
+  private ticker: ReturnType<typeof setInterval> | null = null
 
   constructor(private readonly deps: DownloadDeps) {
     deps.db.run("UPDATE jobs SET status = 'queued' WHERE status = 'running'")
@@ -40,20 +78,58 @@ export class Downloads {
   list(): DownloadJob[] {
     const { db } = this.deps
     return db.all('SELECT * FROM jobs ORDER BY id DESC').map((row) => {
-      const manga = db.requireManga(row.manga_id)
+      const manga = db.shown(db.requireManga(row.manga_id))
+      const chapterIds: string[] = JSON.parse(row.chapters)
+      const active = row.id === this.active
+      const p = active ? this.progress : fresh()
       return {
         id: row.id,
         mangaId: manga.id,
-        title: db.shown(manga).title,
+        title: manga.title,
         cover: manga.coverUrl,
         source: manga.source,
-        total: JSON.parse(row.chapters).length,
+        total: chapterIds.length,
         done: row.done,
-        current: row.id === this.active ? this.current : 0,
+        current: active ? this.current : 0,
         status: row.status as DownloadStatus,
         error: row.error,
+        chapterIds,
+        chapterId: p.chapterId,
+        chapterTitle: p.chapterTitle,
+        phase: p.phase,
+        pagesDone: p.pagesDone,
+        pagesTotal: p.pagesTotal,
+        bytes: p.bytes,
+        speed: active ? this.speed() : 0,
+        eta: active ? this.eta(chapterIds.length - row.done) : null,
+        retry: p.retry,
       }
     })
+  }
+
+  /** Octets par seconde sur les dernières secondes : une page qui bloque fait retomber la vitesse. */
+  private speed(): number {
+    const now = Date.now()
+    const samples = this.progress.samples.filter((x) => now - x.time <= WINDOW_MS)
+    if (!samples.length) return 0
+    const span = Math.max(now - Math.min(samples[0].time, now - 1000), 1000)
+    return Math.round((samples.reduce((sum, x) => sum + x.bytes, 0) * 1000) / span)
+  }
+
+  /** Secondes restantes : le rythme des pages depuis le début, et la taille moyenne des chapitres déjà vus. */
+  private eta(chaptersLeft: number): number | null {
+    const p = this.progress
+    if (p.pages < 3) return null
+    const known = [...p.chapterPages, ...(p.pagesTotal ? [p.pagesTotal] : [])]
+    const perChapter = known.reduce((sum, n) => sum + n, 0) / known.length
+    const remaining = Math.max(p.pagesTotal - p.pagesDone, 0) + Math.max(chaptersLeft - 1, 0) * perChapter
+    const perPage = (Date.now() - p.started) / 1000 / p.pages
+    return Math.round(remaining * perPage)
+  }
+
+  private set(patch: Partial<Progress>): void {
+    Object.assign(this.progress, patch)
+    this.deps.changed()
   }
 
   add(mangaId: string, chapterIds: string[]): void {
@@ -104,9 +180,13 @@ export class Downloads {
     if (!job) return
     this.active = job.id
     this.stopRequested = false
+    this.progress = fresh()
+    // La vitesse et le temps restant bougent même quand aucune page n'arrive
+    this.ticker = setInterval(() => this.deps.changed(), 1000)
     this.setStatus(job.id, 'running')
     try {
       const manga = db.requireManga(job.manga_id)
+      void this.deps.keepCover(manga).catch(() => {})
       const chapters = new Map(db.chapters(manga.id)?.map((c) => [c.id, c]) ?? [])
       const ids: string[] = JSON.parse(job.chapters)
       for (let i = job.done; i < ids.length; i++) {
@@ -122,8 +202,11 @@ export class Downloads {
         this.deps.changed()
       }
     } finally {
+      if (this.ticker) clearInterval(this.ticker)
+      this.ticker = null
       this.active = null
       this.current = 0
+      this.progress = fresh()
       void this.pump()
     }
   }
@@ -143,9 +226,19 @@ export class Downloads {
     const partial = path.join(dir, `.${name}.part`)
     await rm(partial, { recursive: true, force: true })
     await mkdir(partial)
+    this.current = 0
+    this.set({
+      chapterId: chapter.id,
+      chapterTitle: chapterName(chapter, chapterFacts(chapter), settings().chapterNames),
+      phase: 'listing',
+      pagesDone: 0,
+      pagesTotal: 0,
+      retry: null,
+    })
     try {
-      const pages = await this.deps.pages(manga, chapter)
+      const pages = await this.retry(() => this.deps.pages(manga, chapter))
       if (!pages.length) throw new Error(t('Chapter without pages'))
+      this.set({ phase: 'images', pagesTotal: pages.length })
       const names: string[] = new Array(pages.length)
       let next = 0
       let done = 0
@@ -159,13 +252,17 @@ export class Downloads {
           await writeFile(path.join(partial, names[index]), data)
           bytes += data.length
           this.current = ++done / pages.length
-          this.deps.changed()
+          const p = this.progress
+          p.samples.push({ time: Date.now(), bytes: data.length })
+          p.samples = p.samples.filter((x) => Date.now() - x.time <= WINDOW_MS)
+          this.set({ pagesDone: done, bytes: p.bytes + data.length, pages: p.pages + 1 })
         }
       }
       const results = await Promise.allSettled([worker(), worker(), worker()])
       const failure = results.find((r) => r.status === 'rejected')
       if (failure) throw failure.reason
 
+      this.set({ phase: 'packing', chapterPages: [...this.progress.chapterPages, pages.length] })
       let target: string
       if (downloadFormat === 'cbz') {
         target = path.join(dir, `${name}.cbz`)
@@ -201,7 +298,10 @@ export class Downloads {
         return await task()
       } catch (error) {
         if (attempt >= 3 || this.stopRequested) throw error
+        const phase = this.progress.phase === 'retrying' ? 'images' : (this.progress.phase ?? 'images')
+        this.set({ phase: 'retrying', retry: `${attempt}/3 · ${(error as Error).message.split('\n')[0].slice(0, 120)}` })
         await new Promise((resolve) => setTimeout(resolve, attempt * 1500))
+        this.set({ phase, retry: null })
       }
     }
   }

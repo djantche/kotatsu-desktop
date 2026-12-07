@@ -134,6 +134,17 @@ function Appearance() {
       <Card title={t('Lists and manga pages')}>
         <Choice name="listMode" label={t('Layout')} options={VIEWS.map((v) => [v.value, tx(v.label)])} />
         <Choice name="chapterView" label={t('Chapters on a manga page')} options={[['list', t('List')], ['grid', t('Covers')]]} />
+        <Choice
+          name="chapterNames"
+          label={t('Chapter and volume names')}
+          hint={t('Simplified: “Volume 16” rather than “Shine T16 (Inoya)”. The original name stays visible in the list.')}
+          options={[['original', t('As the source or the file gives them')], ['simplified', t('Simplified')]]}
+        />
+        <Switch
+          name="onlineChapterCovers"
+          label={t('First page of online chapters')}
+          hint={t('In the covers layout, the source is asked for the first page of each chapter shown.')}
+        />
         <Switch name="showProgress" label={t('Progress on covers')} />
         <Switch name="showBadges" label={t('Badges (favourites, updates)')} />
         <Switch name="collapseDescription" label={t('Collapse long descriptions')} />
@@ -522,7 +533,7 @@ export default function SettingsPage() {
           onChange={setSection}
           options={keys.map((key) => ({ value: key, label: tx(SECTIONS[key][0]), icon: SECTIONS[key][1] }))}
         />
-        <nav className="sticky top-6 hidden w-52 shrink-0 flex-col gap-0.5 self-start md:flex">
+        <nav className="sticky top-24 hidden w-52 shrink-0 flex-col gap-0.5 self-start md:flex">
           {keys.map((key) => (
             <button
               key={key}

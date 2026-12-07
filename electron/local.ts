@@ -7,6 +7,7 @@ import type { Chapter, ImportCandidate, ImportSkipped, Manga, ReaderPage } from 
 import { mangaFromIndex } from './backup-format'
 import { cleanTitle } from './names'
 import { t } from '../shared/i18n.ts'
+import { readingOrder } from '../shared/chapters.ts'
 
 const IMAGE = /\.(jpe?g|png|gif|webp|avif|bmp)$/i
 export const ARCHIVE = /\.(cbz|cbr|zip)$/i
@@ -41,7 +42,7 @@ export async function readZipEntry(file: string, entry: string): Promise<Buffer>
 
 async function folderImages(dir: string): Promise<string[]> {
   const names = await readdir(dir)
-  return names.filter((n) => IMAGE.test(n)).sort(naturalSort).map((n) => path.join(dir, n))
+  return names.filter((n) => IMAGE.test(n) && !n.startsWith('.')).sort(naturalSort).map((n) => path.join(dir, n))
 }
 
 /** Les pages d'un chapitre dans une archive Android qui les contient tous. */
@@ -88,20 +89,24 @@ export async function scanLocal(target: string): Promise<Manga | null> {
   const info = await stat(target)
   const chapters: Chapter[] = []
   let cover: string | null = null
+  // Première page de chaque chapitre : la couverture est celle du premier dans l'ordre de lecture
+  const firstPages = new Map<string, string>()
 
   if (info.isDirectory()) {
     const entries = (await readdir(target, { withFileTypes: true })).sort((a, b) => naturalSort(a.name, b.name))
     for (const entry of entries) {
+      // Fichiers cachés : entre autres les « .chapitre.part » d'un téléchargement en cours
+      if (entry.name.startsWith('.')) continue
       const child = path.join(target, entry.name)
       if (entry.isFile() && ARCHIVE.test(entry.name)) {
         const images = await archiveEntries(child).catch(() => [])
         if (!images.length) continue
-        cover ??= zipUrl(child, images[0])
+        firstPages.set(child, zipUrl(child, images[0]))
         chapters.push(chapter(child, baseName(child), chapters.length + 1, info.mtimeMs))
       } else if (entry.isDirectory()) {
         const images = await folderImages(child)
         if (!images.length) continue
-        cover ??= fileUrl(images[0])
+        firstPages.set(child, fileUrl(images[0]))
         chapters.push(chapter(child, entry.name, chapters.length + 1, info.mtimeMs))
       }
     }
@@ -125,6 +130,9 @@ export async function scanLocal(target: string): Promise<Manga | null> {
   }
 
   if (!chapters.length) return null
+  // « Chapitre 141 » avant « Volume 1 » par ordre alphabétique : les tomes passent d'abord
+  const ordered = readingOrder(chapters).map((c, i) => ({ ...c, number: i + 1 }))
+  cover ??= firstPages.get(ordered[0].url) ?? null
   return {
     id: localId(target),
     title: baseName(target),
@@ -140,7 +148,7 @@ export async function scanLocal(target: string): Promise<Manga | null> {
     authors: [],
     description: null,
     source: 'LOCAL',
-    chapters,
+    chapters: ordered,
   }
 }
 

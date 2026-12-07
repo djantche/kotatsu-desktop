@@ -4,6 +4,8 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { ApiMethod, ApiResponse, AppError, Settings } from '../shared/types'
 import { Accounts } from './accounts'
+import { keepCover } from './covers'
+import { closeResizer } from './resize'
 import { createHandlers, type Context } from './api'
 import { periodicBackup } from './backup'
 import { evaluateJs, intercept, setupSourceSession, sourceSession } from './browser'
@@ -80,6 +82,7 @@ function main(): void {
   setupSourceSession(userAgent)
 
   const db = new Database(path.join(dataDir, 'library.db'))
+  const coversDir = path.join(dataDir, 'covers')
   const settings = (): Settings => db.settings()
   if (!settings().downloadDir) db.updateSettings({ downloadDir: dirs.downloads })
   if (!settings().periodicBackupDir) db.updateSettings({ periodicBackupDir: dirs.backups })
@@ -130,7 +133,7 @@ function main(): void {
   const allowedPath = (file: string): boolean => {
     const within = (base: string) => file === base || file.startsWith(base.replace(/[/\\]+$/, '') + path.sep)
     const s = settings()
-    if ([s.downloadDir, ...s.localDirs].filter(Boolean).some(within)) return true
+    if ([s.downloadDir, ...s.localDirs, coversDir].filter(Boolean).some(within)) return true
     if (db.all<{ path: string }>('SELECT path FROM downloads').some((r) => within(r.path))) return true
     return db.value<string[]>('localManga', []).some((id) => {
       const manga = db.manga(id)
@@ -175,6 +178,7 @@ function main(): void {
     settings,
     pages: (manga, chapter) => sources.pages(manga, chapter),
     image: (src) => loadImage(src, engine, allowedPath),
+    keepCover: (manga) => keepCover(db, coversDir, manga, (src) => loadImage(src, engine, allowedPath)),
     changed: () => emit('downloads'),
   })
 
@@ -217,6 +221,8 @@ function main(): void {
     userAgent,
     cacheDir,
     backupDir: dirs.backups,
+    coversDir,
+    keepCover: (manga) => keepCover(db, coversDir, manga, (src) => loadImage(src, engine, allowedPath)),
     emit,
     lock,
   }
@@ -279,7 +285,10 @@ function main(): void {
       }
       if (!window!.isFullScreen()) db.setValue('window', window!.getNormalBounds())
     })
-    window.on('closed', () => (window = null))
+    window.on('closed', () => {
+      window = null
+      closeResizer()
+    })
     void window.loadURL(devUrl ?? 'app://ui/')
   }
 

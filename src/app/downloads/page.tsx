@@ -2,16 +2,66 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
-import type { MangaItem } from '../../../shared/types'
+import type { DownloadJob, MangaItem } from '../../../shared/types'
 import { RemoveDialog } from '@/components/library'
 import { Cover } from '@/components/manga'
 import { useAction } from '@/components/shell'
 import { Button, Empty, IconButton, Page, Spinner } from '@/components/ui'
 import { call, useQuery } from '@/lib/api'
-import { formatBytes, mangaHref } from '@/lib/format'
+import { formatBytes, formatEta, mangaHref } from '@/lib/format'
 import { t, tn, tx } from '../../../shared/i18n'
 
 const STATUS = { queued: 'Waiting', running: 'In progress', paused: 'Paused', done: 'Completed', error: 'Failed' }
+
+/** Ce que fait le lot en cours, en clair : une attente sans explication donne l'impression que rien n'avance. */
+function activity(job: DownloadJob): string {
+  switch (job.phase) {
+    case 'listing':
+      return t('Getting the list of pages…')
+    case 'images':
+      return job.pagesTotal ? t('Page {done} of {total}', { done: job.pagesDone, total: job.pagesTotal }) : t('Getting the list of pages…')
+    case 'packing':
+      return t('Creating the archive…')
+    case 'retrying':
+      return t('New attempt {detail}', { detail: job.retry ?? '' })
+    default:
+      return t('Starting…')
+  }
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <span className="flex flex-col">
+      <span className="text-[10px] font-bold tracking-wide text-muted uppercase">{label}</span>
+      <span className="text-sm font-bold tabular-nums">{value}</span>
+    </span>
+  )
+}
+
+function RunningDetails({ job }: { job: DownloadJob }) {
+  const stalled = job.phase === 'images' && job.speed === 0
+  return (
+    <div className="mt-3 rounded-xl bg-soft/70 p-3">
+      <div className="flex items-center justify-between gap-3 text-xs">
+        <span className="min-w-0 truncate font-semibold">
+          {job.chapterTitle && <span className="text-ink">{job.chapterTitle} · </span>}
+          <span className={job.phase === 'retrying' ? 'text-amber-600 dark:text-amber-400' : 'text-muted'}>{activity(job)}</span>
+        </span>
+        <span className="shrink-0 font-bold text-accent tabular-nums">{Math.round(job.current * 100)} %</span>
+      </div>
+      <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-softer">
+        <div className="h-full rounded-full bg-accent/70 transition-all" style={{ width: `${job.current * 100}%` }} />
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat label={t('Speed')} value={`${formatBytes(job.speed)}/s`} />
+        <Stat label={t('Received')} value={formatBytes(job.bytes)} />
+        <Stat label={t('Chapters')} value={`${job.done}/${job.total}`} />
+        <Stat label={t('Time left')} value={job.eta === null ? '…' : formatEta(job.eta)} />
+      </div>
+      {stalled && <p className="mt-2 text-[11px] text-muted">{t('The site is slow to send the next page; the download goes on.')}</p>}
+    </div>
+  )
+}
 
 export default function DownloadsPage() {
   const run = useAction()
@@ -43,16 +93,18 @@ export default function DownloadsPage() {
             </Button>
           </div>
           {jobs.data.map((job) => (
-            <div key={job.id} className="flex items-center gap-4 rounded-2xl border border-line p-3">
+            <div key={job.id} className="flex items-start gap-4 rounded-2xl border border-line p-3">
               <Cover manga={{ title: job.title, source: job.source, coverUrl: job.cover }} className="w-11 shrink-0 !rounded-lg" />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-bold">{job.title}</p>
                 <p className="truncate text-xs text-muted">
-                  {tx(STATUS[job.status])} · {t('{done}/{total} chapters', { done: job.done, total: job.total })} {job.error && `· ${job.error}`}
+                  {tx(STATUS[job.status])} · {t('{done}/{total} chapters', { done: job.done, total: job.total })}
+                  {job.error && <span className="text-red-500"> · {job.error}</span>}
                 </p>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-softer">
                   <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${((job.done + job.current) / job.total) * 100}%` }} />
                 </div>
+                {job.status === 'running' && <RunningDetails job={job} />}
               </div>
               {(job.status === 'running' || job.status === 'queued') && (
                 <IconButton icon="pause" label={t('Pause')} onClick={() => run(() => call('downloads.pause', job.id))} />

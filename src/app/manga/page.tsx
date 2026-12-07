@@ -3,17 +3,21 @@
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Chapter, Details } from '../../../shared/types'
-import { Cover, FavouriteModal, MangaCollection, RenameModal } from '@/components/manga'
+import { chapterFacts, chapterName, countKinds, kindsLabel } from '../../../shared/chapters'
+import type { Details } from '../../../shared/types'
+import { Cover, FavouriteModal, MangaCollection } from '@/components/manga'
 import { Alternatives } from '@/components/alternatives'
+import { ChapterList } from '@/components/chapters'
 import { DownloadDialog } from '@/components/downloads'
+import { SequelCard } from '@/components/sequel'
 import { Icon } from '@/components/icons'
-import { RemoveDialog } from '@/components/library'
+import { IntroFrame, useImagesSettled, useIntro } from '@/components/loader'
+import { EditInfoDialog } from '@/components/metadata'
 import { useAction, useReader, useSettings } from '@/components/shell'
 import { TrackingDialog } from '@/components/tracking'
-import { Button, Chip, Empty, ErrorView, IconButton, Input, Menu, Segmented, Spinner, Tabs } from '@/components/ui'
+import { Button, Chip, Empty, ErrorView, IconButton, Menu, Spinner, Tabs } from '@/components/ui'
 import { call, useQuery } from '@/lib/api'
-import { chapterTitle, coverSrc, formatDate, formatDuration, label, plainText, sourceHref, thumbSrc } from '@/lib/format'
+import { coverSrc, formatDate, formatDuration, label, plainText, sourceHref, thumbSrc } from '@/lib/format'
 import { t } from '../../../shared/i18n'
 
 export default function MangaPage() {
@@ -59,185 +63,6 @@ function pickBranch(details: Details): string | null {
   return [...branches].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
 }
 
-function Chapters({ details, branch, reload }: { details: Details; branch: string | null; reload: () => void }) {
-  const run = useAction()
-  const read = useReader()
-  const { settings, update } = useSettings()
-  const grid = settings.chapterView === 'grid'
-  // La première page de chaque chapitre présent sur le disque sert de couverture
-  const covers = useQuery(
-    async (): Promise<Record<string, string>> => (grid ? call('library.chapterCovers', details.manga.id) : {}),
-    [details.manga.id, grid, details.downloaded.length],
-  )
-  const [newestFirst, setNewestFirst] = useState(true)
-  const [search, setSearch] = useState('')
-  const [selected, setSelected] = useState<Set<string>>(new Set())
-  const [removing, setRemoving] = useState<string[] | null>(null)
-  const [anchor, setAnchor] = useState<string | null>(null)
-  const { manga, history, downloaded, bookmarks, newChapters } = details
-
-  const all = (manga.chapters ?? []).filter((c) => (c.branch ?? null) === branch)
-  const readIndex = all.findIndex((c) => c.id === history?.chapterId)
-  const shown = all.filter((c) => chapterTitle(c).toLowerCase().includes(search.trim().toLowerCase()))
-  if (newestFirst) shown.reverse()
-
-  const select = (chapter: Chapter, range: boolean) => {
-    const next = new Set(selected)
-    if (range && anchor) {
-      const from = shown.findIndex((c) => c.id === anchor)
-      const to = shown.findIndex((c) => c.id === chapter.id)
-      for (const c of shown.slice(Math.min(from, to), Math.max(from, to) + 1)) next.add(c.id)
-    } else if (next.has(chapter.id)) next.delete(chapter.id)
-    else next.add(chapter.id)
-    setAnchor(chapter.id)
-    setSelected(next)
-  }
-
-  const act = (action: () => Promise<unknown>, message: string) =>
-    run(async () => {
-      await action()
-      setSelected(new Set())
-      reload()
-    }, message)
-
-  const ids = [...selected]
-  return (
-    <>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Input placeholder={t('Search a chapter')} className="!h-9" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <Button small variant="ghost" icon="sort" onClick={() => setNewestFirst(!newestFirst)}>
-          {newestFirst ? t('Newest first') : t('Oldest first')}
-        </Button>
-        <Segmented
-          label={t('Chapter layout')}
-          value={settings.chapterView}
-          onChange={(chapterView) => update({ chapterView })}
-          options={[
-            { value: 'list', label: t('List'), icon: 'list' },
-            { value: 'grid', label: t('Covers'), icon: 'grid' },
-          ]}
-        />
-        <span className="flex-1" />
-        {selected.size > 0 ? (
-          <>
-            <span className="text-xs font-bold">{t('{n} selected', { n: selected.size })}</span>
-            {manga.source !== 'LOCAL' && (
-              <Button small icon="download" onClick={() => act(() => call('downloads.add', manga.id, ids), t('Added to the queue'))}>
-                {t('Download')}
-              </Button>
-            )}
-            {ids.some((x) => downloaded.includes(x)) && (
-              <Button small icon="trash" onClick={() => setRemoving(ids.filter((x) => downloaded.includes(x)))}>
-                {t('Remove from offline')}
-              </Button>
-            )}
-            <Button small variant="ghost" onClick={() => setSelected(new Set(shown.map((c) => c.id)))}>
-              {t('All')}
-            </Button>
-            <Button small variant="ghost" onClick={() => setSelected(new Set())}>
-              {t('Cancel')}
-            </Button>
-          </>
-        ) : (
-          <span className="text-xs text-muted">{t('Ctrl or Shift + click to select')}</span>
-        )}
-      </div>
-      {shown.length === 0 ? (
-        <Empty icon="list" title={t('No chapters')} />
-      ) : (
-        <ul
-          className={grid ? 'grid gap-x-4 gap-y-6' : 'flex flex-col gap-0.5'}
-          style={grid ? { gridTemplateColumns: `repeat(auto-fill, minmax(${settings.gridSize}px, 1fr))` } : undefined}
-        >
-          {shown.map((chapter) => {
-            const index = all.indexOf(chapter)
-            const current = index === readIndex
-            const done = readIndex >= 0 && (index < readIndex || (current && history!.percent >= 1))
-            const isNew = newChapters > 0 && index >= all.length - newChapters
-            const open = (e: React.MouseEvent) => {
-              if (selected.size || e.ctrlKey || e.metaKey || e.shiftKey) return select(chapter, e.shiftKey)
-              read({ manga: manga.id, chapter: chapter.id, page: current ? history!.page : 0 })
-            }
-            const menu = (e: React.MouseEvent) => {
-              e.preventDefault()
-              select(chapter, false)
-            }
-            const marks = (
-              <>
-                {bookmarks.some((b) => b.chapterId === chapter.id) && <Icon name="bookmark" size={15} filled className="text-accent" />}
-                {downloaded.includes(chapter.id) && (
-                  <span title={t('Available on this PC')} aria-label={t('Available on this PC')} className="shrink-0 rounded-lg bg-emerald-500/12 p-1.5 text-emerald-600 dark:text-emerald-400">
-                    <Icon name="drive" size={18} />
-                  </span>
-                )}
-                {done && <Icon name="check" size={15} className="text-muted" />}
-              </>
-            )
-            if (grid) {
-              const cover = covers.data?.[chapter.id]
-              return (
-                <li key={chapter.id}>
-                  <button type="button" onClick={open} onContextMenu={menu} className="group block w-full rounded-2xl text-left">
-                    <div className={`relative overflow-hidden rounded-2xl ${selected.has(chapter.id) ? 'ring-3 ring-accent' : current ? 'ring-2 ring-accent/60' : ''}`}>
-                      <Cover
-                        manga={cover ? { source: manga.source, title: manga.title, coverUrl: cover } : manga}
-                        className={`transition duration-300 group-hover:scale-105 ${done ? 'opacity-55' : ''} ${cover ? '' : 'brightness-50'}`}
-                      />
-                      {/* Sans fichier local, pas de première page : le numéro distingue les chapitres */}
-                      {!cover && (
-                        <span className="absolute inset-0 flex items-center justify-center text-2xl font-extrabold text-white">
-                          {chapter.number > 0 ? Number(chapter.number.toFixed(2)) : index + 1}
-                        </span>
-                      )}
-                      {isNew && <span className="absolute top-2 left-2 size-2.5 rounded-full bg-emerald-500" />}
-                    </div>
-                    <span className="mt-2 flex items-center gap-1.5">
-                      <span className={`line-clamp-2 min-w-0 flex-1 text-xs leading-snug font-semibold ${done ? 'text-muted' : ''}`}>{chapterTitle(chapter)}</span>
-                      {marks}
-                    </span>
-                  </button>
-                </li>
-              )
-            }
-            return (
-              <li key={chapter.id} style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 52px' }}>
-                <button
-                  type="button"
-                  onClick={open}
-                  onContextMenu={menu}
-                  className={`flex min-h-[52px] w-full items-center gap-3 rounded-xl px-3.5 py-2 text-left transition hover:bg-soft ${
-                    selected.has(chapter.id) ? '!bg-accent/12' : current ? 'bg-soft' : ''
-                  }`}
-                >
-                  <span className={`size-2 shrink-0 rounded-full ${current ? 'bg-accent' : isNew ? 'bg-emerald-500' : 'bg-transparent'}`} />
-                  <span className="min-w-0 flex-1">
-                    <span className={`block truncate font-semibold ${done ? 'text-muted' : ''}`}>{chapterTitle(chapter)}</span>
-                    <span className="block truncate text-xs text-muted">
-                      {[formatDate(chapter.uploadDate), chapter.scanlator].filter(Boolean).join(' · ')}
-                    </span>
-                  </span>
-                  {marks}
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-      {removing && (
-        <RemoveDialog
-          manga={manga}
-          chapterIds={removing}
-          onClose={() => setRemoving(null)}
-          onDone={() => {
-            setSelected(new Set())
-            reload()
-          }}
-        />
-      )}
-    </>
-  )
-}
-
 function Related({ id }: { id: string }) {
   const query = useQuery(() => call('manga.related', id), [id])
   if (query.error) return <ErrorView error={query.error} onRetry={query.reload} />
@@ -251,8 +76,9 @@ function MangaView({ id }: { id: string }) {
   const run = useAction()
   const read = useReader()
   const { settings } = useSettings()
-  const [renaming, setRenaming] = useState(false)
+  const [editing, setEditing] = useState<'edit' | 'search' | null>(null)
   const [downloading, setDownloading] = useState(false)
+  const [findingSequel, setFindingSequel] = useState(false)
   const [tracking, setTracking] = useState(false)
   const links = useQuery(() => call('tracking.links', id), [id, tracking])
   const query = useQuery(() => call('manga.details', id), [id], ['library', 'downloads', 'updates'])
@@ -264,8 +90,25 @@ function MangaView({ id }: { id: string }) {
   const [alternatives, setAlternatives] = useState(false)
   const details = query.data
   const manga = details?.manga ?? known.data
+  // Pages des chapitres : celles du disque, puis celles des premières pages demandées en ligne
+  const info = useQuery(() => call('library.chapterInfo', id), [id, details?.downloaded.length ?? -1])
+  const [previewPages, setPreviewPages] = useState<Record<string, number>>({})
+  const branch = details ? pickBranch(details) : null
+  const chapters = useMemo(
+    () => details?.manga.chapters?.filter((c) => (c.branch ?? null) === branch) ?? [],
+    [details?.manga.chapters, branch],
+  )
+  const facts = useMemo(
+    () => chapters.map((c) => chapterFacts(c, info.data?.[c.id]?.pages ?? previewPages[c.id])),
+    [chapters, info.data, previewPages],
+  )
 
   // La fiche s'affiche avec ce qui est en mémoire ; la source est interrogée ensuite, sans rien bloquer
+  // L'écran d'ouverture attend la fiche complète et ses images visibles, sans dépasser quelques secondes
+  const stage = useRef<HTMLDivElement>(null)
+  const loaded = !!manga && (!!details || !!query.error) && !info.loading
+  const intro = useIntro(useImagesSettled(stage, loaded))
+
   const refreshed = useRef<string | null>(null)
   const { setData } = query
   useEffect(() => {
@@ -274,12 +117,9 @@ function MangaView({ id }: { id: string }) {
     call('manga.details', id, true).then(setData, () => {})
   }, [details?.stale, id, setData])
 
-  if (!manga) {
-    return query.error ? <ErrorView error={query.error} onRetry={query.reload} /> : <Spinner />
-  }
+  if (!manga && query.error) return <ErrorView error={query.error} onRetry={query.reload} />
+  if (!manga) return <IntroFrame phase={intro} stage={stage} />
 
-  const branch = details ? pickBranch(details) : null
-  const chapters = details?.manga.chapters?.filter((c) => (c.branch ?? null) === branch) ?? []
   const branches = [...new Set(details?.manga.chapters?.map((c) => c.branch ?? null) ?? [])]
   const history = details?.history
   const resume = chapters.find((c) => c.id === history?.chapterId)
@@ -289,6 +129,7 @@ function MangaView({ id }: { id: string }) {
 
   const backdrop = coverSrc(manga)
   return (
+    <IntroFrame phase={intro} manga={manga} stage={stage}>
     <div className="relative">
       {/* Ambiance tirée de la couverture, estompée vers le bas */}
       {backdrop && (
@@ -315,7 +156,9 @@ function MangaView({ id }: { id: string }) {
                   ]
                 : []),
               ...(remote ? [{ label: t('Search other sources'), icon: 'swap' as const, onSelect: () => setAlternatives(true) }] : []),
-              { label: t('Rename…'), icon: 'edit', onSelect: () => setRenaming(true) },
+              { label: t('Edit info…'), icon: 'edit', onSelect: () => setEditing('edit') },
+              { label: t('Find info (AniList, sources)…'), icon: 'search', onSelect: () => setEditing('search') },
+              ...(remote ? [] : [{ label: t('Find what comes next on a source…'), icon: 'compass' as const, onSelect: () => setFindingSequel(true) }]),
               { label: t('Mark as read'), icon: 'check', onSelect: () => run(() => call('history.markRead', id)) },
               ...(history
                 ? [{ label: t('Remove from history'), icon: 'trash' as const, danger: true, onSelect: () => run(() => call('history.remove', [id])) }]
@@ -325,7 +168,7 @@ function MangaView({ id }: { id: string }) {
         </div>
       </div>
 
-      <div className="animate-rise flex flex-col gap-8 md:flex-row">
+      <div className={`flex flex-col gap-8 md:flex-row ${intro === 'show' ? '' : 'manga-enter'}`}>
         <Cover
           manga={{ ...manga, coverUrl: manga.largeCoverUrl ?? manga.coverUrl }}
           className="mx-auto w-52 shrink-0 self-start !rounded-3xl shadow-float md:mx-0 md:w-60"
@@ -376,7 +219,7 @@ function MangaView({ id }: { id: string }) {
                   <span className="flex flex-col items-start leading-tight">
                     <span>{resume ? t('Resume') : t('Start')}</span>
                     <span className="max-w-56 truncate text-[11px] font-semibold opacity-80">
-                      {chapterTitle(start)}
+                      {chapterName(start, facts[chapters.indexOf(start)] ?? chapterFacts(start), settings.chapterNames)}
                       {resume && history!.page > 0 ? ` · page ${history!.page + 1}` : ''}
                     </span>
                   </span>
@@ -426,6 +269,20 @@ function MangaView({ id }: { id: string }) {
               <Description text={manga.description} collapsible={settings.collapseDescription} />
             </div>
           )}
+          {!remote && details && !manga.description && !details.edited && (
+            <button
+              type="button"
+              onClick={() => setEditing('search')}
+              className="mt-5 flex max-w-xl items-center gap-3 rounded-2xl border border-dashed border-line px-4 py-3 text-left transition hover:border-accent/50 hover:bg-soft"
+            >
+              <Icon name="sparkles" size={20} className="shrink-0 text-accent" />
+              <span>
+                <span className="block font-bold">{t('Complete the information')}</span>
+                <span className="block text-xs text-muted">{t('Cover, summary, authors and genres from AniList or a source.')}</span>
+              </span>
+            </button>
+          )}
+          {!remote && details && <SequelCard manga={manga} facts={facts} finding={findingSequel} setFinding={setFindingSequel} />}
         </div>
       </div>
 
@@ -434,7 +291,7 @@ function MangaView({ id }: { id: string }) {
           value={tab}
           onChange={setTab}
           options={[
-            { value: 'chapters', label: `${t('Chapters')}${chapters.length ? ` · ${chapters.length}` : ''}` },
+            { value: 'chapters', label: kindsLabel(countKinds(facts)) },
             { value: 'bookmarks', label: t('Bookmarks') },
             ...(remote ? [{ value: 'related' as const, label: t('Related') }] : []),
           ]}
@@ -464,7 +321,15 @@ function MangaView({ id }: { id: string }) {
       ) : !details ? (
         query.error ? <ErrorView error={query.error} onRetry={query.reload} /> : <Spinner />
       ) : tab === 'chapters' ? (
-        <Chapters key={branch ?? ''} details={details} branch={branch} reload={query.reload} />
+        <ChapterList
+          key={branch ?? ''}
+          details={details}
+          branch={branch}
+          facts={facts}
+          info={info.data ?? {}}
+          onPages={(chapterId, pages) => setPreviewPages((known) => ({ ...known, [chapterId]: pages }))}
+          reload={query.reload}
+        />
       ) : details.bookmarks.length === 0 ? (
         <Empty icon="bookmark" title={t('No bookmarks')} />
       ) : (
@@ -490,7 +355,18 @@ function MangaView({ id }: { id: string }) {
         />
       )}
       {alternatives && <Alternatives manga={manga} onClose={() => setAlternatives(false)} />}
-      {renaming && <RenameModal manga={{ id, title: manga.title, originalTitle: (manga as { originalTitle?: string }).originalTitle }} onClose={() => setRenaming(false)} />}
+      {editing && (
+        <EditInfoDialog
+          manga={manga}
+          edited={!!details?.edited}
+          start={editing}
+          onClose={() => {
+            setEditing(null)
+            query.reload()
+            known.reload()
+          }}
+        />
+      )}
       {downloading && (
         <DownloadDialog
           mangaId={id}
@@ -510,5 +386,6 @@ function MangaView({ id }: { id: string }) {
       )}
     </div>
     </div>
+    </IntroFrame>
   )
 }

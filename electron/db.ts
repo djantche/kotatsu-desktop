@@ -7,10 +7,12 @@ import {
   type History,
   type Manga,
   type MangaItem,
+  type MangaEdit,
   type MangaPrefs,
   type Settings,
 } from '../shared/types'
 import { t } from '../shared/i18n.ts'
+import { readingOrder } from '../shared/chapters.ts'
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS manga (
@@ -100,6 +102,10 @@ export class Database {
     // Le titre choisi par l'utilisateur, à part : une actualisation de la source ne l'efface pas
     if (!this.all('PRAGMA table_info(manga)').some((c) => c.name === 'alias')) {
       this.db.exec('ALTER TABLE manga ADD COLUMN alias TEXT')
+    }
+    // Les corrections de l'utilisateur et les couvertures gardées sur le disque, à part pour la même raison
+    if (!this.all('PRAGMA table_info(manga)').some((c) => c.name === 'custom')) {
+      this.db.exec('ALTER TABLE manga ADD COLUMN custom TEXT')
     }
     this.restoreNulls()
   }
@@ -198,13 +204,52 @@ export class Database {
 
   chapters(id: string): Chapter[] | undefined {
     const row = this.get<{ chapters: string | null }>('SELECT chapters FROM manga WHERE id = ?', id)
-    return row?.chapters ? JSON.parse(row.chapters) : undefined
+    if (!row?.chapters) return undefined
+    const chapters: Chapter[] = JSON.parse(row.chapters)
+    // Fichiers d'un dossier : triés par nom à l'import, remis dans l'ordre de lecture (tomes, puis chapitres)
+    return id.startsWith('L') ? readingOrder(chapters) : chapters
   }
 
-  /** La fiche telle qu'on la montre : avec le titre choisi par l'utilisateur. */
+  /**
+   * La fiche telle qu'on la montre : avec le titre et les informations corrigées par l'utilisateur, et la
+   * couverture gardée sur le disque plutôt que celle du site quand il y en a une.
+   */
   shown<T extends Manga>(manga: T): T & { originalTitle?: string } {
-    const alias = this.get<{ alias: string | null }>('SELECT alias FROM manga WHERE id = ?', manga.id)?.alias
-    return alias ? { ...manga, title: alias, originalTitle: manga.title } : manga
+    const row = this.get<{ alias: string | null; custom: string | null }>('SELECT alias, custom FROM manga WHERE id = ?', manga.id)
+    let shown: T & { originalTitle?: string } = manga
+    if (row?.alias) shown = { ...shown, title: row.alias, originalTitle: manga.title }
+    const custom = row?.custom ? (JSON.parse(row.custom) as CustomInfo) : null
+    if (!custom) return shown
+    shown = { ...shown }
+    if (custom.description !== undefined) shown.description = custom.description
+    if (custom.authors) shown.authors = custom.authors
+    if (custom.altTitles) shown.altTitles = custom.altTitles
+    if (custom.state !== undefined) shown.state = custom.state
+    if (custom.tags) shown.tags = custom.tags.map((title) => ({ title, key: title }))
+    const cover = custom.cover ?? custom.savedCover
+    if (cover) shown.coverUrl = shown.largeCoverUrl = cover
+    return shown
+  }
+
+  custom(id: string): CustomInfo {
+    const row = this.get<{ custom: string | null }>('SELECT custom FROM manga WHERE id = ?', id)
+    return row?.custom ? JSON.parse(row.custom) : {}
+  }
+
+  /** Une valeur à null efface la correction ; une valeur absente la laisse telle quelle. */
+  setCustom(id: string, patch: { [K in keyof CustomInfo]?: CustomInfo[K] | null }): void {
+    const next: Record<string, unknown> = { ...this.custom(id) }
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === null) delete next[key]
+      else if (value !== undefined) next[key] = value
+    }
+    this.run('UPDATE manga SET custom = ? WHERE id = ?', Object.keys(next).length ? JSON.stringify(next) : null, id)
+  }
+
+  /** L'utilisateur a-t-il corrigé la fiche ? La couverture gardée lors d'un téléchargement ne compte pas. */
+  edited(id: string): boolean {
+    const { savedCover: _, ...rest } = this.custom(id)
+    return Object.keys(rest).length > 0
   }
 
   rename(id: string, title: string | null): void {
@@ -348,6 +393,14 @@ export class Database {
       Date.now(),
     )
   }
+}
+
+/** Corrections de l'utilisateur, et couvertures en URL kimg://file vers le dossier des couvertures. */
+export interface CustomInfo extends MangaEdit {
+  /** Couverture choisie par l'utilisateur ou reprise d'une autre fiche */
+  cover?: string
+  /** Copie de la couverture du site, faite au premier téléchargement */
+  savedCover?: string
 }
 
 export function toHistory(r: any): History {

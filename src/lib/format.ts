@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { chapterFacts, chapterName, type ChapterNames } from '../../shared/chapters'
 import type { Chapter, Manga } from '../../shared/types'
 import { getLocale, t, tx } from '../../shared/i18n'
 
@@ -24,12 +25,15 @@ export const mangaHref = (id: string) => `/manga/?id=${encodeURIComponent(id)}`
 
 export const sourceHref = (name: string, extra = '') => `/source/?name=${encodeURIComponent(name)}${extra}`
 
+let names: ChapterNames = 'original'
+/** Le réglage des noms de chapitres, appliqué par la coque de l'application à chaque rendu. */
+export const setChapterNames = (value: ChapterNames) => {
+  names = value
+}
+
+/** Le nom d'un chapitre selon le réglage : tel quel, ou « Tome 16 », « Chapitre 12 ». */
 export function chapterTitle(chapter: Chapter): string {
-  if (chapter.title) return chapter.title
-  const parts = []
-  if (chapter.volume > 0) parts.push(t('Vol. {n}', { n: chapter.volume }))
-  parts.push(chapter.number > 0 ? t('Chapter {n}', { n: Number(chapter.number.toFixed(2)) }) : t('Chapter'))
-  return parts.join(' · ')
+  return chapterName(chapter, chapterFacts(chapter), names)
 }
 
 // Les formats suivent la langue choisie, connue seulement après le démarrage
@@ -67,6 +71,12 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return t('{n} KB', { n: Math.round(bytes / 1024) })
   if (bytes < 1024 ** 3) return t('{n} MB', { n: (bytes / 1024 ** 2).toFixed(1) })
   return t('{n} GB', { n: (bytes / 1024 ** 3).toFixed(2) })
+}
+
+/** Temps restant arrondi : « moins d'une minute », « 12 min », « 1 h 05 ». */
+export function formatEta(seconds: number): string {
+  if (seconds < 60) return t('less than a minute')
+  return formatDuration(seconds * 1000)
 }
 
 /** Texte brut d'une description HTML : rien venant d'un site n'est injecté dans la page. */

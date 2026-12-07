@@ -1,8 +1,9 @@
 'use client'
 
 // Choix manuel des chapitres à télécharger.
-import { useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Chapter, Details } from '../../shared/types'
+import { chapterFacts, coverage, isCovered, type ChapterFacts } from '../../shared/chapters'
 import { call, useQuery } from '@/lib/api'
 import { chapterTitle, formatDate } from '@/lib/format'
 import { Icon } from './icons'
@@ -10,7 +11,11 @@ import { useAction } from './shell'
 import { Button, Checkbox, ErrorView, Input, Modal, Select, Spinner } from './ui'
 import { t } from '../../shared/i18n'
 
-export function DownloadDialog({ mangaId, onClose }: { mangaId: string; onClose: () => void }) {
+/**
+ * [after] : les chapitres de fichiers importés dont ce manga est la suite. Ce qu'ils couvrent déjà est signalé,
+ * et le reste est coché d'avance.
+ */
+export function DownloadDialog({ mangaId, after, onClose }: { mangaId: string; after?: ChapterFacts[]; onClose: () => void }) {
   const query = useQuery(() => call('manga.details', mangaId), [mangaId])
   if (!query.data) {
     return (
@@ -19,10 +24,10 @@ export function DownloadDialog({ mangaId, onClose }: { mangaId: string; onClose:
       </Modal>
     )
   }
-  return <Picker details={query.data} onClose={onClose} />
+  return <Picker details={query.data} after={after} onClose={onClose} />
 }
 
-function Picker({ details, onClose }: { details: Details; onClose: () => void }) {
+function Picker({ details, after, onClose }: { details: Details; after?: ChapterFacts[]; onClose: () => void }) {
   const run = useAction()
   const { manga, history, downloaded, prefs } = details
   const everything = manga.chapters ?? []
@@ -32,13 +37,27 @@ function Picker({ details, onClose }: { details: Details; onClose: () => void })
     prefs.branch !== undefined && branches.includes(prefs.branch) ? prefs.branch : (reading?.branch ?? branches[0] ?? null),
   )
   const [search, setSearch] = useState('')
-  const [selected, setSelected] = useState<Set<string>>(new Set())
   const anchor = useRef<string | null>(null)
   const shift = useRef(false)
 
-  const chapters = everything.filter((c) => (c.branch ?? null) === branch)
+  const chapters = useMemo(() => everything.filter((c) => (c.branch ?? null) === branch), [everything, branch])
   const saved = new Set(downloaded)
   const available = chapters.filter((c) => !saved.has(c.id))
+  // Suite de fichiers importés : ce qu'ils contiennent déjà, et ce qui vient après
+  const owned = useMemo(() => {
+    if (!after) return null
+    const facts = chapters.map((c) => chapterFacts(c))
+    const reach = coverage(after, facts)
+    return new Map(chapters.map((c, i) => [c.id, isCovered(reach, facts[i])]))
+  }, [after, chapters])
+  const sequel = owned ? available.filter((c) => owned.get(c.id) === false) : []
+  const unsure = owned ? chapters.filter((c) => owned.get(c.id) === null).length : 0
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(sequel.map((c) => c.id)))
+  // La liste s'ouvre sur le premier chapitre qui manque, pas sur ceux que vos fichiers contiennent déjà
+  const firstMissing = useRef(sequel[0]?.id)
+  useEffect(() => {
+    if (firstMissing.current) document.getElementById(`pick-${firstMissing.current}`)?.scrollIntoView({ block: 'center' })
+  }, [])
   const readIndex = chapters.findIndex((c) => c.id === history?.chapterId)
   const unread = chapters.slice(Math.max(readIndex, 0)).filter((c) => !saved.has(c.id))
   const shown = chapters.filter((c) => chapterTitle(c).toLowerCase().includes(search.trim().toLowerCase()))
@@ -97,12 +116,22 @@ function Picker({ details, onClose }: { details: Details; onClose: () => void })
           )}
         </div>
         <div className="flex flex-wrap gap-1.5">
+          {owned && (
+            <Button small variant="primary" disabled={!sequel.length} onClick={() => choose(sequel)}>
+              {t('What comes next')} ({sequel.length})
+            </Button>
+          )}
           <Button small disabled={!available.length} onClick={() => choose(available)}>{t('All')} ({available.length})</Button>
           <Button small disabled={!unread.length} onClick={() => choose(unread)}>{t('Unread')} ({unread.length})</Button>
           <Button small disabled={!unread.length} onClick={() => choose(unread.slice(0, 5))}>{t('Next 5')}</Button>
           <Button small disabled={!unread.length} onClick={() => choose(unread.slice(0, 10))}>{t('Next 10')}</Button>
           <Button small variant="ghost" onClick={() => setSelected(new Set())} disabled={!selected.size}>{t('None')}</Button>
         </div>
+        {unsure > 0 && (
+          <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-700 dark:text-amber-400">
+            {t('Your files are volumes, and this source does not say which volume each chapter belongs to: tick the first chapter you are missing, then Shift + click the last one.')}
+          </p>
+        )}
         <p className="text-[11px] text-muted">
           {available.length ? t('Tick a chapter, then Shift + click another to take the whole range.') : t('All chapters are already downloaded.')}
         </p>
@@ -110,8 +139,9 @@ function Picker({ details, onClose }: { details: Details; onClose: () => void })
       <ul className="flex min-h-40 flex-col gap-0.5" onClickCapture={(e) => (shift.current = e.shiftKey)}>
         {shown.map((chapter) => {
           const have = saved.has(chapter.id)
+          const inFiles = owned?.get(chapter.id) === true
           return (
-            <li key={chapter.id} style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 48px' }}>
+            <li key={chapter.id} id={`pick-${chapter.id}`} style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 48px' }}>
               <Checkbox
                 className={`min-h-12 w-full rounded-xl px-3 py-1.5 hover:bg-soft ${selected.has(chapter.id) ? '!bg-accent/10' : ''}`}
                 checked={have || selected.has(chapter.id)}
@@ -119,9 +149,9 @@ function Picker({ details, onClose }: { details: Details; onClose: () => void })
                 onChange={(on) => toggle(chapter, on)}
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{chapterTitle(chapter)}</span>
+                  <span className={`block truncate font-semibold ${inFiles ? 'text-muted' : ''}`}>{chapterTitle(chapter)}</span>
                   <span className="block truncate text-xs text-muted">
-                    {[formatDate(chapter.uploadDate), chapter.scanlator, have && t('Already downloaded')].filter(Boolean).join(' · ')}
+                    {[formatDate(chapter.uploadDate), chapter.scanlator, have && t('Already downloaded'), inFiles && t('Already in your files')].filter(Boolean).join(' · ')}
                   </span>
                 </span>
                 {have && <Icon name="check" size={15} className="text-emerald-500" />}

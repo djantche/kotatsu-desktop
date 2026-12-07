@@ -5,6 +5,7 @@ import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { Engine } from './engine'
 import { readZipEntry } from './local'
+import { resizeWithChromium } from './resize'
 import { t } from '../shared/i18n.ts'
 
 export const IMAGE_SCHEME: Electron.CustomScheme = {
@@ -62,6 +63,26 @@ export async function loadImage(
   return { data: await readFile(result.file), mime: result.mime }
 }
 
+// Une grille de 300 chapitres demande 300 miniatures d'un coup : quelques archives ouvertes à la fois suffisent,
+// et les dernières demandées (celles à l'écran) passent en premier.
+const THUMB_PARALLEL = 4
+let thumbRunning = 0
+const thumbWaiting: (() => void)[] = []
+
+async function thumbSlot(): Promise<void> {
+  if (thumbRunning < THUMB_PARALLEL) {
+    thumbRunning++
+    return
+  }
+  await new Promise<void>((resolve) => thumbWaiting.push(resolve))
+}
+
+function thumbDone(): void {
+  const next = thumbWaiting.pop()
+  if (next) next()
+  else thumbRunning--
+}
+
 /** Largeurs servies : peu de variantes pour un cache efficace. */
 export const THUMB_WIDTHS = [160, 240, 320, 480, 640, 800]
 
@@ -82,11 +103,23 @@ async function thumbnail(src: string, engine: Engine, allowed: (file: string) =>
   const cached = await readFile(file).catch(() => null)
   if (cached) return { data: cached, mime: 'image/jpeg' }
 
-  const original = await loadImage(inner, engine, allowed)
-  const image = nativeImage.createFromBuffer(original.data)
-  // Format que nativeImage ne lit pas (WebP, AVIF…) ou image déjà petite : l'original convient
-  if (image.isEmpty() || image.getSize().width <= width) return original
-  const data = image.resize({ width, quality: 'best' }).toJPEG(88)
+  await thumbSlot()
+  let data: Buffer | null
+  let original: ImageData
+  try {
+    original = await loadImage(inner, engine, allowed)
+    const image = nativeImage.createFromBuffer(original.data)
+    // nativeImage ne lit que le JPEG et le PNG : le WebP et l'AVIF sont réduits par Chromium
+    data = image.isEmpty()
+      ? await resizeWithChromium(original.data, width)
+      : image.getSize().width > width
+        ? image.resize({ width, quality: 'best' }).toJPEG(88)
+        : null
+  } finally {
+    thumbDone()
+  }
+  // Image déjà petite (ou illisible) : l'original convient
+  if (!data) return original
   await mkdir(dir, { recursive: true })
   await writeFile(file, data).catch(() => {})
   return { data, mime: 'image/jpeg' }

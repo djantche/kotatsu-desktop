@@ -1,10 +1,13 @@
 // Toutes les méthodes que l'interface peut appeler (voir `Api` dans shared/types).
-import { app, BrowserWindow, clipboard, dialog, powerSaveBlocker, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, net, powerSaveBlocker, shell } from 'electron'
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { existsSync, readdirSync, statSync } from 'node:fs'
-import { mkdir, rm, writeFile, stat } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile, stat } from 'node:fs/promises'
 import path from 'node:path'
-import type { Api, ApiMethod, AppError, AuthState, ImportCandidate, Manga, Settings, StatsStyle, SyncStep, SyncSummary } from '../shared/types'
+import type {
+  Api, ApiMethod, AppError, AuthState, ChapterInfo, ChapterPreview, ImportCandidate, Manga, Settings, StatsStyle, SyncStep,
+  SyncSummary,
+} from '../shared/types'
 import type { Accounts } from './accounts'
 import { backupFileName, exportBackup, importBackup } from './backup'
 import { browse, solveChallenge, sourceSession } from './browser'
@@ -12,7 +15,9 @@ import type { Database } from './db'
 import { mergeDuplicates, tidyLocalTitles } from './duplicates'
 import type { Downloads } from './downloads'
 import type { Engine } from './engine'
-import { cacheSize, loadImage } from './images'
+import { removeCovers, storeCover } from './covers'
+import { cacheSize, loadImage, mimeOf } from './images'
+import { searchAnilist } from './metadata'
 import {
   ARCHIVE, archiveEntries, discover, localId, localPages, matchingEntries, readIndexed, scanLocal,
   seriesParts, type IndexedManga,
@@ -40,6 +45,10 @@ export interface Context {
   userAgent: string
   cacheDir: string
   backupDir: string
+  /** Couvertures choisies, reprises ou copiées au téléchargement */
+  coversDir: string
+  /** Garde sur le disque la couverture du site d'un manga téléchargé */
+  keepCover: (manga: Manga) => Promise<void>
   emit: (event: string, payload?: unknown) => void
   lock: { locked: boolean }
 }
@@ -120,6 +129,7 @@ export function createHandlers(ctx: Context): Handlers {
         const merged = mergeChapters(listed, (manga.chapters ?? []).filter((c) => onDisk.has(c.id)))
         if (merged !== listed) db.run('UPDATE manga SET chapters = ? WHERE id = ?', JSON.stringify(merged), manga.id)
       }
+      if (!db.custom(manga.id).savedCover) void ctx.keepCover(db.requireManga(manga.id)).catch(() => {})
       for (const file of wanted) {
         if (db.get('SELECT 1 FROM downloads WHERE manga_id = ? AND chapter_id = ?', manga.id, file.chapterId)) continue
         const pages = await (file.pattern ? matchingEntries(file.path, file.pattern) : archiveEntries(file.path)).catch(() => [])
@@ -192,6 +202,54 @@ export function createHandlers(ctx: Context): Handlers {
   }
 
   let lastScan = new Map<string, ImportCandidate>()
+
+  // ---- Pages et tailles des chapitres sur le disque ----
+  // Relire chaque archive à chaque ouverture de fiche serait lent sur un disque réseau : la date du fichier suffit
+  const infoCache = new Map<string, { version: number; info: ChapterInfo }>()
+  const fileInfo = async (target: string, pattern: string | null, knownBytes: number): Promise<ChapterInfo | null> => {
+    const base = target.split('\u0000')[0]
+    const info = await stat(base).catch(() => null)
+    if (!info) return null
+    const key = `${target}\n${pattern ?? ''}`
+    const cached = infoCache.get(key)
+    if (cached?.version === info.mtimeMs) return cached.info
+    const pages = await localPages(target, pattern).catch(() => [])
+    if (!pages.length) return null
+    let bytes = knownBytes
+    if (!bytes && info.isDirectory()) {
+      for (const page of pages) bytes += (await stat(new URL(page.src).searchParams.get('f')!).catch(() => null))?.size ?? 0
+    } else if (!bytes && base === target && !pattern) bytes = info.size
+    const result = { cover: pages[0].src, pages: pages.length, bytes }
+    infoCache.set(key, { version: info.mtimeMs, info: result })
+    return result
+  }
+
+  // ---- Première page des chapitres en ligne ----
+  // Une liste de pages par chapitre : quelques demandes à la fois seulement, et gardées d'une session à l'autre
+  const previews = new Map<string, Record<string, ChapterPreview>>()
+  const previewsOf = (mangaId: string) => {
+    let found = previews.get(mangaId)
+    if (!found) previews.set(mangaId, (found = db.value<Record<string, ChapterPreview>>(`previews:${mangaId}`, {})))
+    return found
+  }
+  let freeSlots = 2
+  const queue: (() => void)[] = []
+  const slot = async <T>(task: () => Promise<T>): Promise<T> => {
+    while (freeSlots === 0) await new Promise<void>((resolve) => queue.push(resolve))
+    freeSlots--
+    try {
+      return await task()
+    } finally {
+      freeSlots++
+      queue.shift()?.()
+    }
+  }
+
+  /** Copie une couverture venue d'ailleurs dans le dossier des couvertures, comme couverture choisie. */
+  const adoptCover = async (mangaId: string, src: string) => {
+    const { data, mime } = await loadImage(src, engine(), ctx.allowedPath)
+    db.setCustom(mangaId, { cover: await storeCover(ctx.coversDir, mangaId, 'custom', data, mime) })
+  }
 
   /**
    * Compare l'index aux fichiers : seuls les dossiers et archives dont l'empreinte a changé sont relus.
@@ -346,6 +404,7 @@ export function createHandlers(ctx: Context): Handlers {
         prefs: db.prefs(id),
         readingMs,
         stale,
+        edited: db.edited(id),
       }
     },
     'manga.related': async (id) => {
@@ -355,10 +414,10 @@ export function createHandlers(ctx: Context): Handlers {
       db.transaction(() => related.forEach((m) => db.saveManga(m)))
       return related.filter((m) => !sources.isHidden(m)).map((m) => db.item(m))
     },
-    'manga.alternatives': async (id, source) => {
+    'manga.alternatives': async (id, source, query) => {
       const manga = db.requireManga(id)
-      const titles = [manga.title, ...manga.altTitles]
-      const found = await sources.search(source, 0, null, { query: manga.title })
+      const titles = query?.trim() ? [query.trim()] : [manga.title, ...manga.altTitles]
+      const found = await sources.search(source, 0, null, { query: titles[0] })
       const score = (m: Manga) =>
         Math.max(...titles.flatMap((a) => [m.title, ...m.altTitles].map((b) => similarity(a, b))))
       return found
@@ -368,6 +427,16 @@ export function createHandlers(ctx: Context): Handlers {
         .sort((a, b) => b.s - a.s)
         .slice(0, 5)
         .map((x) => db.item(x.m))
+    },
+    'manga.sequel': async (id) => {
+      const linked = db.value<string | null>(`sequel:${id}`, null)
+      const manga = linked ? db.manga(linked) : null
+      return manga ? db.item(manga) : null
+    },
+    'manga.setSequel': async (id, sourceMangaId) => {
+      if (sourceMangaId === null) return void db.run('DELETE FROM kv WHERE key = ?', `sequel:${id}`)
+      db.requireManga(sourceMangaId)
+      db.setValue(`sequel:${id}`, sourceMangaId)
     },
     'manga.migrate': async (fromId, toId) => {
       const from = db.requireManga(fromId)
@@ -652,22 +721,86 @@ export function createHandlers(ctx: Context): Handlers {
       changed()
       ctx.emit('downloads')
     },
-    'library.chapterCovers': async (mangaId) => {
+    'library.chapterInfo': async (mangaId) => {
       const manga = db.requireManga(mangaId)
-      const saved = db.all<{ chapter_id: string; path: string; pattern: string | null }>(
-        'SELECT chapter_id, path, pattern FROM downloads WHERE manga_id = ?',
+      const saved = db.all<{ chapter_id: string; path: string; pattern: string | null; bytes: number }>(
+        'SELECT chapter_id, path, pattern, bytes FROM downloads WHERE manga_id = ?',
         mangaId,
       )
-      const files = new Map(saved.map((r) => [r.chapter_id, { target: r.path, pattern: r.pattern }]))
+      const files = new Map(saved.map((r) => [r.chapter_id, { target: r.path, pattern: r.pattern, bytes: r.bytes }]))
       if (manga.source === 'LOCAL') {
-        for (const c of db.chapters(mangaId) ?? []) files.set(c.id, { target: c.url, pattern: null })
+        for (const c of db.chapters(mangaId) ?? []) files.set(c.id, { target: c.url, pattern: null, bytes: 0 })
       }
-      const covers: Record<string, string> = {}
+      const result: Record<string, ChapterInfo> = {}
       for (const [id, file] of files) {
-        const first = await localPages(file.target, file.pattern).then((pages) => pages[0], () => undefined)
-        if (first) covers[id] = first.src
+        const info = await fileInfo(file.target, file.pattern, file.bytes)
+        if (info) result[id] = info
       }
-      return covers
+      return result
+    },
+    'chapter.preview': async (mangaId, chapterId, refresh) => {
+      const known = previewsOf(mangaId)
+      if (!refresh && known[chapterId]) return known[chapterId]
+      const manga = db.requireManga(mangaId)
+      const chapter = (await sources.chapters(mangaId)).find((c) => c.id === chapterId)
+      if (!chapter) return null
+      const pages = await slot(() => sources.pages(manga, chapter))
+      if (!pages.length) return null
+      known[chapterId] = { src: pages[0].src, pages: pages.length }
+      db.setValue(`previews:${mangaId}`, known)
+      return known[chapterId]
+    },
+
+    'manga.edit': (mangaId, patch) => {
+      db.requireManga(mangaId)
+      const clean = (list: string[] | null | undefined) => list && [...new Set(list.map((x) => x.trim()).filter(Boolean))]
+      db.setCustom(mangaId, {
+        ...patch,
+        description: patch.description === undefined ? undefined : patch.description?.trim() || null,
+        authors: clean(patch.authors),
+        tags: clean(patch.tags),
+        altTitles: clean(patch.altTitles),
+      })
+      changed()
+    },
+    'manga.pickCover': async (mangaId) => {
+      db.requireManga(mangaId)
+      const result = await dialog.showOpenDialog(requireWindow(), {
+        properties: ['openFile'],
+        filters: [{ name: t('Images'), extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'] }],
+      })
+      if (result.canceled || !result.filePaths[0]) return false
+      const data = await readFile(result.filePaths[0])
+      db.setCustom(mangaId, { cover: await storeCover(ctx.coversDir, mangaId, 'custom', data, mimeOf(data)) })
+      changed()
+      return true
+    },
+    'manga.resetInfo': async (mangaId) => {
+      db.setCustom(mangaId, { cover: null, description: null, authors: null, tags: null, state: null, altTitles: null })
+      await removeCovers(ctx.coversDir, mangaId, 'custom')
+      changed()
+    },
+    'metadata.search': (query) => searchAnilist((url, init) => net.fetch(url, init), query),
+    'metadata.apply': async (mangaId, result, fields) => {
+      db.requireManga(mangaId)
+      let found = result
+      let cover = result.cover
+      if (result.origin === 'source') {
+        // La liste d'une source ne donne qu'un résumé : la fiche complète est demandée avant de la recopier
+        const full = db.shown(await sources.refresh(result.id))
+        const url = full.largeCoverUrl ?? full.coverUrl
+        found = { ...result, description: full.description, authors: full.authors, tags: full.tags.map((x) => x.title), state: full.state, altTitles: full.altTitles }
+        cover = url && (url.startsWith('kimg:') ? url : `kimg://cover/?s=${encodeURIComponent(full.source)}&u=${encodeURIComponent(url)}`)
+      }
+      if (fields.includes('cover') && cover) await adoptCover(mangaId, cover)
+      db.setCustom(mangaId, {
+        description: fields.includes('description') && found.description ? found.description : undefined,
+        authors: fields.includes('authors') && found.authors.length ? found.authors : undefined,
+        tags: fields.includes('tags') && found.tags.length ? found.tags : undefined,
+        state: fields.includes('state') && found.state ? found.state : undefined,
+        altTitles: fields.includes('altTitles') && found.altTitles.length ? found.altTitles : undefined,
+      })
+      changed()
     },
     'library.files': async (mangaId, chapterIds) => {
       const { files, bytes } = await filesOf(mangaId, chapterIds)
