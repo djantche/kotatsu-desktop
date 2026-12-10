@@ -72,4 +72,4 @@ Kotatsu Desktop is free and made on free time. If you enjoy it, you can [buy me 
 
 ---
 
-[Changelog](CHANGELOG.md) · [Development](docs/DEVELOPMENT.md) · [Parity with the Android app](docs/PARITY.md)
+[Website](https://djantche.github.io/kotatsu-desktop/) · [Changelog](CHANGELOG.md) · [Development](docs/DEVELOPMENT.md) · [Parity with the Android app](docs/PARITY.md)
