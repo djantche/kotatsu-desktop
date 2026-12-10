@@ -8,6 +8,8 @@ publish:
   repo: kotatsu-desktop
 directories:
   output: release
+# The interface is in English and French
+electronLanguages: [en, en-US, fr]
 files:
   - dist-electron/**
   - out/**

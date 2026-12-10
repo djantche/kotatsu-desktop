@@ -29,15 +29,10 @@
     "dist": "npm run build && node scripts/jre.mjs && electron-builder"
   },
   "dependencies": {
-    "@fontsource-variable/manrope": "^5.3.0",
-    "electron-updater": "^6.8.11",
-    "next": "^16.5.0",
-    "node-stream-zip": "^1.17.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "yazl": "^3.3.1"
+    "electron-updater": "^6.8.11"
   },
   "devDependencies": {
+    "@fontsource-variable/manrope": "^5.3.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^24.19.4",
     "@types/react": "^19.3.3",
@@ -46,7 +41,12 @@
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
+    "next": "^16.5.0",
+    "node-stream-zip": "^1.17.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "yazl": "^3.3.1"
   }
 }
