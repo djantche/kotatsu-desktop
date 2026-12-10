@@ -24,7 +24,7 @@ const FR = {
   "hero.download": "Télécharger gratuitement",
   "hero.oss": "Open source, GPL-3.0",
   "alt.library": "La bibliothèque de Kotatsu Desktop, avec les manga stockés sur l'ordinateur",
-  "alt.manga": "La page d'un manga dans le thème sombre, avec sa liste de chapitres",
+  "alt.manga": "La page d'un manga, avec ses chapitres",
   "alt.reader": "Le lecteur en double page",
   "stats.sources": "sources en ligne",
   "stats.local": "et dossiers d'images",

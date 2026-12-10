@@ -802,3 +802,12 @@ kbd {
   .release__dot { left: -22px; }
   .release__card { padding: 22px; }
 }
+
+/* Screenshots of the app in the theme shown by the page */
+.shot--dark { display: none !important; }
+:root[data-theme="dark"] .shot--light { display: none !important; }
+:root[data-theme="dark"] .shot--dark { display: block !important; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .shot--light { display: none !important; }
+  :root:not([data-theme="light"]) .shot--dark { display: block !important; }
+}
