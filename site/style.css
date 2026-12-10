@@ -84,7 +84,8 @@ body::before {
     radial-gradient(800px 600px at 60% 100%, rgba(67, 56, 202, 0.14), transparent 60%);
 }
 
-img { max-width: 100%; display: block; }
+/* Images are part of the page: no drag and drop, no selection. pointer-events also covers Firefox, which ignores user-drag */
+img { max-width: 100%; display: block; -webkit-user-drag: none; user-select: none; -webkit-user-select: none; pointer-events: none; }
 a { color: inherit; }
 h1, h2, h3 { line-height: 1.1; letter-spacing: -0.03em; margin: 0; }
 p { margin: 0; }
