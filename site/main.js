@@ -20,7 +20,7 @@ const FR = {
   "hero.pill": "La traduction des pages est arrivée",
   "hero.title1": "Ta bibliothèque manga,",
   "hero.title2": "sur grand écran.",
-  "hero.lead": "Kotatsu Desktop est un lecteur de manga gratuit pour Windows et Linux. Lis depuis plus de 900 sources ou tes propres fichiers, hors ligne, traduit, à ton rythme.",
+  "hero.lead": "Kotatsu Desktop est un lecteur de manga gratuit pour Windows, Linux et macOS. Lis depuis plus de 900 sources ou tes propres fichiers, hors ligne, traduit, à ton rythme.",
   "hero.download": "Télécharger gratuitement",
   "hero.oss": "Open source, GPL-3.0",
   "alt.library": "La bibliothèque de Kotatsu Desktop, avec les manga stockés sur l'ordinateur",
@@ -79,9 +79,12 @@ const FR = {
   "tr.3.title": "Gardée sur ton ordinateur",
   "tr.3.text": "Les pages traduites restent lisibles hors ligne, et les paramètres affichent la consommation du jour.",
   "dl.eyebrow": "Télécharger",
-  "dl.title": "Gratuit. Pour Windows et Linux.",
+  "dl.title": "Gratuit. Pour Windows, Linux et macOS.",
   "dl.lead": "Dernière version",
   "dl.changelog": "Nouveautés",
+  "dl.macarm": "Bêta · Mac avec puce M",
+  "dl.macintel": "Bêta · Mac Intel",
+  "dl.macnote": "Sur macOS, l'app n'est pas notarisée par Apple : au premier lancement, autorise-la dans Réglages Système → Confidentialité et sécurité → Ouvrir quand même.",
   "dl.win": "Installateur · Windows 10 et 11 (64 bits)",
   "dl.appimage": "Fonctionne sur la plupart des distributions, sans installation",
   "dl.tar": "Archive pour les empaqueteurs",
@@ -99,6 +102,7 @@ const FR = {
   "foot.legal": "Kotatsu Desktop n'héberge ni ne distribue aucun contenu : il affiche ce que publient des sites tiers. Soutiens les auteurs et les éditeurs en achetant leurs œuvres. Ce projet est indépendant et n'est affilié ni à l'équipe de Kotatsu-Redo ni aux sites accessibles depuis l'application. Les couvertures affichées appartiennent à leurs auteurs et éditeurs. Sous licence GNU GPL v3.",
   "dl.for.windows": "Télécharger pour Windows",
   "dl.for.linux": "Télécharger pour Linux",
+  "dl.for.macos": "Télécharger pour macOS",
   "theme.light": "Passer au thème clair",
   "theme.dark": "Passer au thème sombre",
   "nav.changelog": "Nouveautés",
@@ -126,6 +130,7 @@ const FR = {
 const EN_DYNAMIC = {
   "dl.for.windows": "Download for Windows",
   "dl.for.linux": "Download for Linux",
+  "dl.for.macos": "Download for macOS",
   "theme.light": "Switch to the light theme",
   "theme.dark": "Switch to the dark theme",
   "cl.latest": "Latest",
@@ -241,14 +246,14 @@ if (mini) {
 
 /* Operating system and latest release */
 const platform = (navigator.userAgentData?.platform || navigator.platform || navigator.userAgent).toLowerCase();
-const os = platform.includes("win") ? "windows" : platform.includes("linux") || platform.includes("x11") ? "linux" : null;
+const os = platform.includes("mac") ? "macos" : platform.includes("win") ? "windows" : platform.includes("linux") || platform.includes("x11") ? "linux" : null;
 
 function updateHeroDownload() {
   const label = document.getElementById("hero-download-label");
   if (os && label) label.textContent = t(`dl.for.${os}`);
 }
 
-if (os) {
+if (os && os !== "macos") {
   const recommended = document.querySelector(`.dl[data-asset="${os === "windows" ? "exe" : "AppImage"}"]`);
   recommended?.classList.add("is-recommended");
 }
@@ -258,8 +263,7 @@ fetch(`https://api.github.com/repos/${REPO}/releases/latest`)
   .then((release) => {
     document.querySelectorAll("[data-version]").forEach((el) => (el.textContent = release.tag_name));
     document.querySelectorAll(".dl[data-asset]").forEach((link) => {
-      const ext = `.${link.dataset.asset}`;
-      const asset = release.assets.find((a) => a.name.endsWith(ext));
+      const asset = release.assets.find((a) => a.name.endsWith(link.dataset.asset));
       if (asset) link.href = asset.browser_download_url;
     });
     const hero = document.getElementById("hero-download");

@@ -5,12 +5,12 @@
 <h1 align="center">Kotatsu Desktop</h1>
 
 <p align="center">
-  <strong>A free manga reader for Windows and Linux.</strong>
+  <strong>A free manga reader for Windows, Linux and macOS (beta).</strong>
 </p>
 
 <p align="center">
   <a href="https://github.com/Kotatsu-Redo/Kotatsu-Redo"><img src="https://img.shields.io/badge/inspired%20by-Kotatsu--Redo-6d5cf0?logo=github" alt="Inspired by Kotatsu-Redo"></a>
-  <img src="https://img.shields.io/badge/Windows%20%7C%20Linux-manga%20reader-444" alt="Windows and Linux">
+  <img src="https://img.shields.io/badge/Windows%20%7C%20Linux%20%7C%20macOS-manga%20reader-444" alt="Windows, Linux and macOS">
   <img src="https://img.shields.io/badge/license-GPL--3.0-444" alt="GPL-3.0 license">
   <a href="https://buymeacoffee.com/djantchengamo"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-support-ffdd00?logo=buymeacoffee&logoColor=black" alt="Buy me a coffee"></a>
 </p>
@@ -41,11 +41,13 @@ Create a backup in Kotatsu on Android, copy the `.bk.zip` file to your computer 
 
 ## Where your data is stored
 
-| | Windows | Linux |
-| --- | --- | --- |
-| Library and settings | `%APPDATA%\Kotatsu Desktop` | `~/.config/Kotatsu Desktop` |
-| Downloads and backups | `Documents\Kotatsu` | `~/Documents/Kotatsu` |
-| Image cache | `%LOCALAPPDATA%\Kotatsu Desktop\Cache` | `~/.cache/Kotatsu Desktop` |
+| | Windows | Linux | macOS |
+| --- | --- | --- | --- |
+| Library and settings | `%APPDATA%\Kotatsu Desktop` | `~/.config/Kotatsu Desktop` | `~/Library/Application Support/Kotatsu Desktop` |
+| Downloads and backups | `Documents\Kotatsu` | `~/Documents/Kotatsu` | `~/Documents/Kotatsu` |
+| Image cache | `%LOCALAPPDATA%\Kotatsu Desktop\Cache` | `~/.cache/Kotatsu Desktop` | `~/Library/Caches/Kotatsu Desktop` |
+
+The macOS version is not notarized by Apple: on first launch, allow it in System Settings → Privacy & Security → Open Anyway.
 
 ## Disclaimer
 

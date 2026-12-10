@@ -590,7 +590,7 @@ kbd {
 .dl strong { font-size: 18px; }
 .dl div span { color: var(--muted); font-size: 14px; }
 .dl__os { width: 36px; height: 36px; flex: none; fill: var(--accent-text); }
-.dl:nth-child(3) .dl__os { fill: none; stroke: var(--accent-text); stroke-width: 1.8; stroke-linejoin: round; }
+.dl:nth-child(3) .dl__os, .dl__os--line { fill: none; stroke: var(--accent-text); stroke-width: 1.8; stroke-linejoin: round; }
 .dl__arrow {
   width: 40px;
   height: 40px;
@@ -812,3 +812,5 @@ kbd {
   :root:not([data-theme="light"]) .shot--light { display: none !important; }
   :root:not([data-theme="light"]) .shot--dark { display: block !important; }
 }
+
+.dl-note { margin-top: 16px; text-align: center; color: var(--muted); font-size: 14px; }

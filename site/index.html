@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Kotatsu Desktop · A free manga reader for Windows and Linux</title>
+  <title>Kotatsu Desktop · A free manga reader for Windows, Linux and macOS</title>
   <meta name="description" content="Read manga, manhwa and webtoons from 900+ sources or your own CBZ, CBR and ZIP files. Translate pages, download chapters and track your reading. Free and open source.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#f6f5fb" media="(prefers-color-scheme: light)">
@@ -18,7 +18,7 @@
 
   <meta property="og:type" content="website">
   <meta property="og:title" content="Kotatsu Desktop">
-  <meta property="og:description" content="A free manga reader for Windows and Linux: 900+ sources, local files, page translation and a reader made for keyboard and mouse.">
+  <meta property="og:description" content="A free manga reader for Windows, Linux and macOS: 900+ sources, local files, page translation and a reader made for keyboard and mouse.">
   <meta property="og:url" content="https://kotatsu-desktop.pages.dev/">
   <meta property="og:image" content="https://kotatsu-desktop.pages.dev/assets/og.jpg">
   <meta name="twitter:card" content="summary_large_image">
@@ -80,7 +80,7 @@
           <span class="gradient-text" data-i18n="hero.title2">on the big screen.</span>
         </h1>
         <p class="hero__lead reveal" data-i18n="hero.lead">
-          Kotatsu Desktop is a free manga reader for Windows and Linux. Read from more than 900 sources or from your own files, offline, translated, at your pace.
+          Kotatsu Desktop is a free manga reader for Windows, Linux and macOS. Read from more than 900 sources or from your own files, offline, translated, at your pace.
         </p>
         <div class="hero__cta reveal">
           <a class="btn btn--primary btn--lg" href="#download" id="hero-download">
@@ -93,7 +93,7 @@
         </div>
         <p class="hero__meta reveal">
           <span class="version-tag" data-version>v0.3.0</span>
-          <span>·</span><span>Windows &amp; Linux</span>
+          <span>·</span><span>Windows, Linux &amp; macOS</span>
           <span>·</span><span data-i18n="hero.oss">Open source, GPL-3.0</span>
         </p>
       </div>
@@ -270,7 +270,7 @@
     <section class="section container" id="download">
       <header class="section__head reveal">
         <p class="eyebrow" data-i18n="dl.eyebrow">Download</p>
-        <h2 data-i18n="dl.title">Free. For Windows and Linux.</h2>
+        <h2 data-i18n="dl.title">Free. For Windows, Linux and macOS.</h2>
         <p><span data-i18n="dl.lead">Latest version</span> <span class="version-tag" data-version>v0.3.0</span> · <a href="changelog.html" data-i18n="dl.changelog">What's new</a></p>
       </header>
 
@@ -290,7 +290,19 @@
           <div><strong>Linux · tar.gz</strong><span data-i18n="dl.tar">Archive for packagers</span></div>
           <span class="dl__arrow" aria-hidden="true">↓</span>
         </a>
+        <a class="dl reveal" data-asset="arm64.dmg" href="https://github.com/djantche/kotatsu-desktop/releases">
+          <svg class="dl__os dl__os--line" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H5ZM2 19h20"/></svg>
+          <div><strong>macOS · Apple Silicon</strong><span data-i18n="dl.macarm">Beta · Macs with an M chip</span></div>
+          <span class="dl__arrow" aria-hidden="true">↓</span>
+        </a>
+        <a class="dl reveal" data-asset="x64.dmg" href="https://github.com/djantche/kotatsu-desktop/releases">
+          <svg class="dl__os dl__os--line" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H5ZM2 19h20"/></svg>
+          <div><strong>macOS · Intel</strong><span data-i18n="dl.macintel">Beta · Intel Macs</span></div>
+          <span class="dl__arrow" aria-hidden="true">↓</span>
+        </a>
       </div>
+
+      <p class="dl-note reveal" data-i18n="dl.macnote">On macOS, the app is not notarized by Apple: on first launch, allow it in System Settings → Privacy &amp; Security → Open Anyway.</p>
 
       <div class="phone reveal">
         <h3 data-i18n="phone.title">Coming from your phone?</h3>

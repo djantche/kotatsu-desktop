@@ -1,8 +1,8 @@
 {
   "name": "kotatsu-desktop",
   "productName": "Kotatsu Desktop",
-  "version": "0.3.0",
-  "description": "Manga reader for Windows and Linux, desktop version of Kotatsu-Redo",
+  "version": "0.4.0",
+  "description": "Manga reader for Windows, Linux and macOS, desktop version of Kotatsu-Redo",
   "keywords": [
     "manga",
     "manga-reader",

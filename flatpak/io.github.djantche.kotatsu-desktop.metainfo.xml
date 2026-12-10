@@ -82,6 +82,16 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.4.0" date="2026-12-10">
+      <description>
+        <p>A much lighter application, and a macOS version in beta.</p>
+      </description>
+    </release>
+    <release version="0.3.0" date="2026-12-07">
+      <description>
+        <p>Page translation, volumes told apart from chapters and continuation of imported manga.</p>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-07">
       <description>
         <p>MyAnimeList tracking, automatic updates for the AppImage and Windows versions, a richer statistics page and a Flatpak package.</p>
