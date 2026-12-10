@@ -1,4 +1,4 @@
-appId: org.kotatsu.desktop
+appId: io.github.djantche.kotatsu-desktop
 productName: Kotatsu Desktop
 # No spaces: GitHub renames release files that have some
 artifactName: Kotatsu-Desktop-${version}-${arch}.${ext}
