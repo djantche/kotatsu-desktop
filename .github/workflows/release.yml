@@ -1,4 +1,4 @@
-# Builds the Linux AppImage and archive (the latter for Flathub) and the Windows installer. A "v*" tag also creates a draft release with these files.
+# Builds the Linux AppImage and archive (the latter for Flathub), the Windows installer and the macOS disk images (Apple Silicon and Intel). A "v*" tag also creates a draft release with these files.
 name: Release
 
 on:
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -22,11 +22,22 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      # macOS runners are Apple Silicon: an Intel JDK, run by Rosetta, builds the Java bundled in the Intel version
+      - if: runner.os == 'macOS'
+        id: jdk-x64
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          architecture: x64
+      # Set up last, so JAVA_HOME points to the runner's own JDK
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
           cache: gradle
+      - if: runner.os == 'macOS'
+        run: echo "JDK17_HOME_X64=${{ steps.jdk-x64.outputs.path }}" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm test
       - run: npm run dist -- --publish never
@@ -40,6 +51,7 @@ jobs:
             release/*.AppImage
             release/*.tar.gz
             release/*.exe
+            release/*.dmg
             release/*.blockmap
             release/latest*.yml
           if-no-files-found: error

@@ -15,7 +15,8 @@ files:
 extraResources:
   - from: engine/build/install/engine/lib
     to: engine
-  - from: build/jre
+  # One Java per architecture, built by scripts/jre.mjs
+  - from: build/jre/${arch}
     to: jre
 linux:
   # The tar.gz archive is the one repackaged by the Flatpak (see flatpak/)
@@ -30,4 +31,12 @@ linux:
 win:
   target: [nsis]
 mac:
-  target: [dmg]
+  # Apple Silicon and Intel
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  category: public.app-category.entertainment
+  # Ad-hoc signature: required for Apple Silicon to run the app, without an Apple Developer ID.
+  # The app is not notarized, so macOS asks for confirmation on first launch.
+  identity: '-'
+  hardenedRuntime: false

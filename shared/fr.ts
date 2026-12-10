@@ -136,6 +136,7 @@ export const FR = {
   'Authors': 'Auteurs',
   'Auto-scroll': 'Défilement automatique',
   'Auto-scroll (S)': 'Défilement automatique (S)',
+  'Automatic updates are not available on macOS yet: download new versions from GitHub.': 'Les mises à jour automatiques ne sont pas encore disponibles sur macOS : téléchargez les nouvelles versions sur GitHub.',
   'Available offline': 'Disponibles hors ligne',
   'Available on this PC': 'Disponible sur ce PC',
   'Back': 'Retour',

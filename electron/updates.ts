@@ -12,7 +12,9 @@ export class Updater {
   /** Vrai pendant le redémarrage qui installe : la confirmation de sortie n'a plus lieu d'être */
   installing = false
   private manual = false
-  private readonly supported = app.isPackaged && (process.platform !== 'linux' || !!process.env.APPIMAGE)
+  // Squirrel.Mac n'installe que des versions signées par un Developer ID Apple : la version macOS, signée ad hoc, se met à jour à la main
+  private readonly supported =
+    app.isPackaged && process.platform !== 'darwin' && (process.platform !== 'linux' || !!process.env.APPIMAGE)
 
   constructor(
     private readonly automatic: () => boolean,

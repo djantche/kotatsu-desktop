@@ -292,7 +292,12 @@ function main(): void {
     void window.loadURL(devUrl ?? 'app://ui/')
   }
 
-  Menu.setApplicationMenu(null)
+  // macOS a besoin d'un menu pour les raccourcis du système (⌘C, ⌘V, ⌘Q, ⌘W…) ; ailleurs l'interface s'en passe
+  Menu.setApplicationMenu(
+    process.platform === 'darwin'
+      ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }])
+      : null,
+  )
   createWindow()
   updater.schedule()
 

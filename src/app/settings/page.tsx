@@ -424,7 +424,9 @@ function Updates() {
   if (!state) return null
   const busy = state.status === 'checking' || state.status === 'downloading'
   const hint = {
-    unsupported: t('Updates are only available in the installed app.'),
+    unsupported: navigator.userAgent.includes('Macintosh')
+      ? t('Automatic updates are not available on macOS yet: download new versions from GitHub.')
+      : t('Updates are only available in the installed app.'),
     idle: t('Checks whether a newer version has been published.'),
     checking: t('Checking…'),
     none: t('You have the latest version.'),
