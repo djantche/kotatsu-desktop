@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Smaller downloads
+- Much lighter app: on Linux, the AppImage goes from 268 MB to 167 MB and the archive from 255 MB to 135 MB
+- Only the English and French files of the browser engine are bundled
+
+### macOS
+- Disk images for Apple Silicon and Intel Macs
+- Signed without an Apple Developer ID: macOS asks for confirmation on first launch, and updates are downloaded by hand
+
 ## 0.3.0 — 2026-12-07
 
 ### Page translation

@@ -53,8 +53,12 @@ function render() {
   if (!releases.length) return;
   const total = releases.reduce((n, r) => n + count(r), 0);
   const first = releases.at(-1);
+  // A section without a date is not published yet: no release to link to
+  const latest = releases.findIndex((r) => r.date);
+  const published = releases.filter((r) => r.date).length;
+  const name = (r) => (r.date ? r.version : t("cl.unreleased"));
   stats.textContent = first.date
-    ? fill(t("cl.stats"), { versions: releases.length, changes: total, date: formatDate(first.date) })
+    ? fill(t("cl.stats"), { versions: published, changes: total, date: formatDate(first.date) })
     : "";
 
   list.innerHTML = releases.map((r, i) => {
@@ -65,25 +69,25 @@ function render() {
         <ul>${g.items.map((item) => `<li data-text="${escape(fold(item))}">${inline(item)}</li>`).join("")}</ul>
       </section>`).join("");
     return `
-      <article class="release${i === 0 ? " release--latest" : ""}" id="v${escape(r.version)}">
+      <article class="release${i === latest ? " release--latest" : ""}" id="v${escape(r.version)}">
         <span class="release__dot" aria-hidden="true"></span>
         <div class="release__card">
           <header class="release__head">
             <div>
-              <h2><a class="release__anchor" href="#v${escape(r.version)}" aria-hidden="true">#</a><a href="${tag(r.version)}">${escape(r.version)}</a>${i === 0 ? `<span class="release__badge">${t("cl.latest")}</span>` : ""}</h2>
+              <h2><a class="release__anchor" href="#v${escape(r.version)}" aria-hidden="true">#</a>${r.date ? `<a href="${tag(r.version)}">${escape(r.version)}</a>` : name(r)}${i === latest ? `<span class="release__badge">${t("cl.latest")}</span>` : ""}</h2>
               <p class="release__meta">${r.date ? `<time datetime="${r.date}">${formatDate(r.date)}</time> · ` : ""}${plural(count(r))}</p>
             </div>
-            <a class="release__link" href="${tag(r.version)}">${t("cl.release")} <span aria-hidden="true">→</span></a>
+            ${r.date ? `<a class="release__link" href="${tag(r.version)}">${t("cl.release")} <span aria-hidden="true">→</span></a>` : ""}
           </header>
           ${groups}
-          ${prev ? `<footer class="release__foot"><a href="https://github.com/${REPO}/compare/v${prev.version}...v${r.version}">${t("cl.compare")} · v${escape(prev.version)}…v${escape(r.version)} <span aria-hidden="true">→</span></a></footer>` : ""}
+          ${prev && r.date ? `<footer class="release__foot"><a href="https://github.com/${REPO}/compare/v${prev.version}...v${r.version}">${t("cl.compare")} · v${escape(prev.version)}…v${escape(r.version)} <span aria-hidden="true">→</span></a></footer>` : ""}
         </div>
       </article>`;
   }).join("") + `<p class="cl-status" id="cl-none" hidden></p>`;
 
   toc.innerHTML = releases.map((r, i) => `
     <a href="#v${escape(r.version)}" data-release="${escape(r.version)}">
-      <strong>${escape(r.version)}</strong>${i === 0 ? `<span class="release__badge">${t("cl.latest")}</span>` : ""}
+      <strong>${escape(name(r))}</strong>${i === latest ? `<span class="release__badge">${t("cl.latest")}</span>` : ""}
       <small>${r.date ? formatDate(r.date) : ""}</small>
     </a>`).join("");
 
