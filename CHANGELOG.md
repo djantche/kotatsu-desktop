@@ -3,7 +3,7 @@
 ## 0.4.0 — 2026-12-10
 
 ### Smaller downloads
-- Much lighter app: on Linux, the AppImage goes from 268 MB to 167 MB and the archive from 255 MB to 135 MB
+- Much lighter downloads: the Windows installer goes from 224 MB to 147 MB, the AppImage from 268 MB to 169 MB and the Linux archive from 255 MB to 161 MB
 - Only the English and French files of the browser engine are bundled
 
 ### macOS (beta)
